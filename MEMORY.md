@@ -1,0 +1,6 @@
+- [Gemini RAG Engine] Implemented google-genai SDK with gemini-embedding-2 and gemini-1.5-flash for retrieval-augmented generation over GEC Hassan knowledge base - vector storage in ChromaDB with sentence-aware chunking and admin-only document management
+- [Admin Access Control] Enforced ADMIN_PASSWORD protection on all write endpoints (upload, replace, delete, re-index) with 401/403 responses; frontend UI disables controls unless authenticated
+- [Document Ingestion] Scanned DOCUMENTS_DIR supporting .pdf/.txt/.md/.csv/.json/.docx with metadata (source, filename, chunk_index, file_extension); ChromaDB upsert with deduplication on re-index
+- [Query Pipeline] Question embedding → Chroma top-k similarity → Gemini generate_content with system instructions for GEC Hassan context → student-friendly answers with source citations and confidence percentages
+- [Fallback Logic] Hash-based embeddings when google-genai unavailable; institutional fallback answers for attendance, passing criteria, scholarships, departments, placements, library, hostels
+- [All endpoints preserved] Maintained existing FastAPI routes, element IDs, and API contracts used by static/script.js
