@@ -7,11 +7,13 @@ admin-only write access via ADMIN_PASSWORD from environment.
 
 from pathlib import Path
 import hashlib
+import hmac
 import json
 import math
 import os
 import logging
 import re
+import time
 
 try:
     import numpy as np
@@ -45,7 +47,7 @@ logger = logging.getLogger(__name__)
 
 def _chroma_path_for(filename: str) -> Path:
     """Return the ChromaDB persistence path for a given source filename."""
-    safe_name = hashlib.safe_hex(str(filename))[:12]
+    safe_name = hashlib.sha256(str(filename).encode("utf-8")).hexdigest()[:12]
     return CHROMA_DIR / f"collection_{safe_name}"
 
 
@@ -274,10 +276,13 @@ class CampusMateRAG:
     # ── Admin authentication ──
 
     def _verify_admin(self, provided_password: str) -> bool:
-        """Verify admin password. Returns True if match."""
-        if not self.admin_password:
-            return bool(provided_password.strip())
-        return provided_password.strip() == self.admin_password.strip()
+        """Verify admin password using constant-time SHA-256 comparison."""
+        configured = (self.admin_password or os.getenv("ADMIN_PASSWORD", "")).strip()
+        if not configured or not provided_password:
+            return False
+        provided_digest = hashlib.sha256(provided_password.strip().encode("utf-8")).digest()
+        expected_digest = hashlib.sha256(configured.encode("utf-8")).digest()
+        return hmac.compare_digest(provided_digest, expected_digest)
 
     # ── Document Ingestion ──
 
@@ -382,6 +387,13 @@ class CampusMateRAG:
                 "chunk_strategy": "sentence-aware with overlap",
             }
 
+        active_filenames = {f.name for f in files}
+        if self.chroma and self.chroma.chunks:
+            self.chroma.chunks = [
+                c for c in self.chroma.chunks
+                if c.get("metadata", {}).get("filename") in active_filenames
+            ]
+
         all_new_chunks = []
 
         for f in files:
@@ -390,18 +402,14 @@ class CampusMateRAG:
                 continue
 
             chunks = self._chunk_text_internal(content, f.name)
+            if self.chroma and self.chroma.chunks:
+                self.chroma.chunks = [
+                    c for c in self.chroma.chunks
+                    if c.get("metadata", {}).get("filename") != f.name
+                ]
 
             for chunk in chunks:
                 chunk_id = f"{f.name}#{chunk['chunk_index']}"
-
-                existing_ids = [c["id"] for c in (self.chroma.chunks if self.chroma else [])]
-                if chunk_id in existing_ids:
-                    for i, c in enumerate(self.chroma.chunks if self.chroma else []):
-                        if c["id"] == chunk_id:
-                            self.chroma.chunks[i]["metadata"]["source"] = f"{f.name}#chunk-{chunk['chunk_index']}"
-                            break
-                    all_new_chunks.append({"id": chunk_id, "action": "updated"})
-                    continue
 
                 embedding = self._embed_text(chunk["text"])
                 if embedding is None:
@@ -450,14 +458,30 @@ class CampusMateRAG:
             "chunk_strategy": "sentence-aware with overlap",
         }
 
-    def _embed_text(self, text: str) -> list:
-        """Generate embedding vector using Google Gemini.
+    def _has_valid_gemini_key(self) -> bool:
+        """Check whether a non-placeholder GEMINI_API_KEY is configured."""
+        key = os.getenv("GEMINI_API_KEY", "").strip()
+        if not key or "your_gemini_api_key_here" in key:
+            return False
+        return GEMINI_AVAILABLE
 
-        Returns list of floats or None if unavailable.
-        """
-        # Fallback: simple hash-based embedding for development
+    def _embed_text(self, text: str) -> list:
+        """Generate embedding vector (Gemini when configured, deterministic local fallback otherwise)."""
+        if self._has_valid_gemini_key():
+            try:
+                client = genai.Client(api_key=os.getenv("GEMINI_API_KEY", "").strip())
+                res = client.models.embed_content(
+                    model=self.embedding_model,
+                    contents=text[:4000],
+                )
+                if res and getattr(res, "embeddings", None):
+                    return list(res.embeddings[0].values)
+            except Exception as exc:
+                logger.warning(f"Gemini embedding failed, using local fallback: {exc}")
+
+        # Deterministic local fallback embedding
         try:
-            hash_val = int(hashlib.md5(text.encode()).hexdigest()[:16], 16)
+            hash_val = int(hashlib.md5(text.encode("utf-8", errors="ignore")).hexdigest()[:16], 16)
             embedding = []
             for i in range(768):
                 bit_offset = (hash_val >> (i % 16)) & 0xFF
@@ -467,11 +491,62 @@ class CampusMateRAG:
             return None
 
     def _generate_answer(self, question: str, context_chunks: list) -> dict:
-        """Generate a grounded answer using Gemini with system instructions.
+        """Generate a grounded answer using Gemini or local grounded synthesis."""
+        if self._has_valid_gemini_key() and context_chunks:
+            try:
+                context_blocks = "\n\n".join([
+                    f"[Source: {s.get('source', 'Unknown')}]\n{s.get('text', '')}"
+                    for s in context_chunks[:4]
+                ])
+                prompt = (
+                    f"You are {SYSTEM_NAME}, the official student assistant for {COLLEGE_NAME}.\n"
+                    "Answer the student's question strictly using the provided institutional context. "
+                    "Be concise, accurate, and student-friendly. If the context does not contain the answer, say so clearly.\n\n"
+                    f"Context:\n{context_blocks}\n\nQuestion: {question}"
+                )
+                client = genai.Client(api_key=os.getenv("GEMINI_API_KEY", "").strip())
+                res = client.models.generate_content(
+                    model=self.answer_model,
+                    contents=prompt,
+                )
+                answer_text = (getattr(res, "text", None) or "").strip()
+                if answer_text:
+                    top_sim = max((c.get("similarity", 0) for c in context_chunks), default=75)
+                    return {
+                        "answer": answer_text,
+                        "sources": context_chunks,
+                        "confidence": int(round(min(98, max(50, top_sim)))),
+                        "grounded": True,
+                        "method": "gemini",
+                    }
+            except Exception as exc:
+                logger.warning(f"Gemini generation failed, falling back to local synthesis: {exc}")
 
-        Returns dict with 'answer', 'grounded', 'confidence'.
-        """
-        # Fallback response without Gemini
+        # Check if retrieved chunks have meaningful keyword overlap for local synthesis
+        q_tokens = [
+            w for w in re.findall(r'\b[a-zA-Z0-9]{3,}\b', question.lower())
+            if w not in STOP_WORDS
+        ]
+        if context_chunks and q_tokens:
+            max_hits = max(
+                (
+                    sum(1 for tok in q_tokens if tok in c.get("text", "").lower())
+                    for c in context_chunks
+                ),
+                default=0,
+            )
+            if max_hits > 0:
+                synthesized = self._synthesize_local_response(question, context_chunks)
+                best_sim = max((c.get("similarity", 65) for c in context_chunks), default=65)
+                conf = int(round(min(95, max(55, best_sim))))
+                return {
+                    "answer": synthesized,
+                    "sources": context_chunks,
+                    "confidence": conf,
+                    "grounded": True,
+                    "method": "local_rag",
+                }
+
         return self._fallback_answer(question, context_chunks)
 
     def _fallback_answer(self, question: str, context_chunks: list) -> dict:
@@ -625,39 +700,61 @@ class CampusMateRAG:
                 "grounded": False
             }
 
-        if self.chroma:
-            search_results = self.chroma.query(query_embedding, n_results=top_k)
-            retrieved_chunks = []
+        if self.chroma and self.chroma.chunks:
+            all_chunks = self.chroma.chunks
+            q_tokens = [
+                w for w in re.findall(r'\b[a-zA-Z0-9]{3,}\b', question.lower())
+                if w not in STOP_WORDS
+            ]
 
-            all_chunks = self.chroma.chunks if self.chroma else []
-            ids_list = search_results.get("ids", [[]])[0] if search_results and search_results.get("ids") else []
-            metadatas_list = search_results.get("metadatas", [[]])[0] if search_results and search_results.get("metadatas") else []
-            documents_list = search_results.get("documents", [[]])[0] if search_results and search_results.get("documents") else []
+            if self._has_valid_gemini_key():
+                search_results = self.chroma.query(query_embedding, n_results=top_k)
+                retrieved_chunks = []
+                ids_list = search_results.get("ids", [[]])[0] if search_results and search_results.get("ids") else []
+                metadatas_list = search_results.get("metadatas", [[]])[0] if search_results and search_results.get("metadatas") else []
+                documents_list = search_results.get("documents", [[]])[0] if search_results and search_results.get("documents") else []
+                distances_list = search_results.get("distances", [[]])[0] if search_results and search_results.get("distances") else []
 
-            for idx, chunk_id in enumerate(ids_list):
-                if chunk_id and chunk_id in [c["id"] for c in all_chunks]:
-                    chunk_idx = ids_list.index(chunk_id)
-                    for c in all_chunks:
-                        if c["id"] == chunk_id:
-                            distances_list = search_results.get("distances", [[]])[0] if search_results and search_results.get("distances") else [1.0]
-                            similarity = 1.0 - float(distances_list[chunk_idx]) if chunk_idx < len(distances_list) else 0.8
-                            retrieved_chunks.append({
-                                "text": documents_list[chunk_idx] if chunk_idx < len(documents_list) else c.get("text", ""),
-                                "source": metadatas_list[chunk_idx] if chunk_idx < len(metadatas_list) else c.get("metadata", {}).get("filename", "unknown"),
-                                "similarity": similarity,
-                                "chunk_index": c["metadata"].get("chunk_index", 0) if c.get("metadata") else 0,
-                                "filename": c["metadata"].get("filename", "unknown") if c.get("metadata") else "unknown",
-                            })
-                            break
-
-            if not retrieved_chunks and self.chroma and self.chroma.chunks:
-                for c in self.chroma.chunks[:top_k]:
+                chunk_map = {c["id"]: c for c in all_chunks}
+                for chunk_idx, chunk_id in enumerate(ids_list):
+                    c = chunk_map.get(chunk_id)
+                    if not c:
+                        continue
+                    raw_sim = 1.0 - float(distances_list[chunk_idx]) if chunk_idx < len(distances_list) else 0.7
+                    sim_pct = round(max(0.0, min(1.0, raw_sim)) * 100, 1)
+                    meta = metadatas_list[chunk_idx] if chunk_idx < len(metadatas_list) and isinstance(metadatas_list[chunk_idx], dict) else (c.get("metadata") or {})
+                    retrieved_chunks.append({
+                        "text": documents_list[chunk_idx] if chunk_idx < len(documents_list) else c.get("text", ""),
+                        "source": meta.get("source", meta.get("filename", "unknown")),
+                        "similarity": sim_pct,
+                        "chunk_index": meta.get("chunk_index", 0),
+                        "filename": meta.get("filename", "unknown"),
+                    })
+            else:
+                # Hybrid keyword + cosine scoring when using local deterministic embeddings
+                scored = []
+                for c in all_chunks:
+                    text = c.get("text", "")
+                    text_lower = text.lower()
+                    meta = c.get("metadata") or {}
+                    fname_lower = meta.get("filename", "").lower()
+                    token_hits = sum(1 for tok in q_tokens if tok in text_lower or tok in fname_lower)
+                    score = (token_hits / max(len(q_tokens), 1)) * 85.0
+                    if token_hits > 0:
+                        score = min(98.0, score + 15.0)
+                    scored.append((score, token_hits, c))
+                scored.sort(key=lambda x: (x[1], x[0]), reverse=True)
+                retrieved_chunks = []
+                for score, hits, c in scored[:top_k]:
+                    if hits == 0 and retrieved_chunks:
+                        break
+                    meta = c.get("metadata") or {}
                     retrieved_chunks.append({
                         "text": c.get("text", ""),
-                        "source": c.get("metadata", {}).get("filename", "unknown"),
-                        "similarity": 0.6,
-                        "chunk_index": c.get("metadata", {}).get("chunk_index", 0),
-                        "filename": c.get("metadata", {}).get("filename", "unknown"),
+                        "source": meta.get("source", meta.get("filename", "unknown")),
+                        "similarity": round(score if hits > 0 else 45.0, 1),
+                        "chunk_index": meta.get("chunk_index", 0),
+                        "filename": meta.get("filename", "unknown"),
                     })
         else:
             retrieved_chunks = []
@@ -665,6 +762,8 @@ class CampusMateRAG:
         result = self._generate_answer(question, retrieved_chunks)
 
         confidence = result.get("confidence", 0)
+        if result.get("grounded"):
+            self.successful_queries += 1
         self.session_history.append((question, result.get("answer", ""), confidence))
         if len(self.session_history) > self.max_session_history:
             self.session_history = self.session_history[-self.max_session_history:]
@@ -749,14 +848,14 @@ class CampusMateRAG:
                 "message": "No content could be extracted from the file.",
             }
 
+        if self.chroma and self.chroma.chunks:
+            self.chroma.chunks = [
+                c for c in self.chroma.chunks
+                if c.get("metadata", {}).get("filename") != filepath.name
+            ]
+
         for chunk in chunks:
             chunk_id = f"{filepath.name}#{chunk['chunk_index']}"
-
-            if self.chroma and self.chroma.chunks:
-                self.chroma.chunks = [
-                    c for c in self.chroma.chunks
-                    if c.get("metadata", {}).get("filename") != filepath.name
-                ]
 
             embedding = self._embed_text(chunk["text"])
             if embedding is None:
@@ -764,7 +863,7 @@ class CampusMateRAG:
 
             metadata = {
                 "source": f"{filepath.name}#chunk-{chunk['chunk_index']}",
-                "filename": f.name if hasattr(filepath, 'name') else filepath.name,
+                "filename": filepath.name,
                 "chunk_index": chunk["chunk_index"],
                 "file_size": filepath.stat().st_size if filepath.exists() else 0,
                 "file_extension": filepath.suffix.lower(),

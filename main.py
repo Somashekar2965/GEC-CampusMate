@@ -24,10 +24,11 @@ from backend.config import (
     SYSTEM_NAME,
     COLLEGE_CODE
 )
-from backend.rag_engine import CampusMateRAG
+from backend.rag_engine import get_rag
 from backend.routers.chat import router as chat_router
 from backend.routers.admin import router as admin_router
 from backend.routers.directions import router as directions_router
+from backend.routers.notifications import router as notifications_router
 
 # Initialize FastAPI application
 app = FastAPI(
@@ -35,8 +36,8 @@ app = FastAPI(
     description="Domain-specific RAG chatbot grounded in official institutional documents for GEC Hassan",
     version="1.0.0"
 )
-# Initialize RAG Engine
-rag_engine = CampusMateRAG()
+# Initialize shared RAG Engine
+rag_engine = get_rag()
 
 # Mount static files
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -45,6 +46,7 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 app.include_router(chat_router)
 app.include_router(admin_router)
 app.include_router(directions_router)
+app.include_router(notifications_router)
 
 
 @app.get("/")

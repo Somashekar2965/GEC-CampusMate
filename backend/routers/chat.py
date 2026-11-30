@@ -1,13 +1,11 @@
 """Chat endpoint router for CampusMate."""
 
-from fastapi import APIRouter, Query, HTTPException, Body
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from backend.rag_engine import CampusMateRAG
+from backend.rag_engine import get_rag
 
 router = APIRouter(prefix="/api", tags=["chat"])
-
-rag_engine = CampusMateRAG()
 
 
 class QueryRequest(BaseModel):
@@ -21,5 +19,6 @@ def chat(request: QueryRequest) -> dict:
     if not request.query or not request.query.strip():
         raise HTTPException(status_code=400, detail="Query cannot be empty.")
 
+    rag_engine = get_rag()
     response = rag_engine.query(question=request.query, top_k=request.top_k)
     return response
