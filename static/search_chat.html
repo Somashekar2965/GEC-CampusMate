@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CampusMate Search Chat - GEC Hassan</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%233b82f6'%3E%3Cpath d='M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5z'/%3E%3C/svg%3E" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    body {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    .search-chat-main {
+      flex: 1;
+      width: 100%;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 24px 20px;
+    }
+    .back-home-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-main);
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: border-color 0.2s ease, color 0.2s ease;
+    }
+    .back-home-link:hover {
+      border-color: var(--blue-primary);
+      color: var(--blue-primary);
+    }
+    .search-chat-container {
+      height: calc(100vh - 120px);
+      min-height: 480px;
+      max-height: 820px;
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="header-brand">
+      <a href="/" class="back-home-link" aria-label="Back to Home">← Back to Home</a>
+      <div class="brand-text">
+        <div class="brand-title">
+          <span class="title-main">CampusMate Search Chat</span>
+          <span class="badge-tag">GEC HASSAN</span>
+        </div>
+        <div class="brand-sub">Dedicated AI Search Assistant • No VTU Circulars Feed</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="toolbar-btn secondary" onclick="toggleSearchChatTheme()" title="Toggle Theme">🌓 Theme</button>
+    </div>
+  </header>
+
+  <main class="search-chat-main">
+    <div class="chat-container search-chat-container">
+      <div class="chat-toolbar">
+        <div class="chat-toolbar-left">
+          <h2>Search Results &amp; Follow-up Chat</h2>
+        </div>
+        <div class="chat-toolbar-actions">
+          <a href="/" class="toolbar-btn secondary" style="text-decoration: none;">🏠 Home</a>
+          <button type="button" class="toolbar-btn secondary" onclick="clearSearchChat()">🗑️ Clear</button>
+        </div>
+      </div>
+
+      <div id="searchChatMessages" class="chat-messages">
+        <div class="message bot-message">
+          <div class="avatar bot-avatar">CM</div>
+          <div class="message-content">
+            <div class="message-header">
+              <strong>CampusMate Search Assistant</strong>
+              <span class="time-label">Ready</span>
+            </div>
+            <div class="message-body">
+              <p>Ask any question about GEC Hassan departments, VTU rules, fees, scholarships, or campus facilities.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <form id="searchChatForm" class="chat-form" onsubmit="handleSearchChatSubmit(event)">
+        <div class="chat-input-container">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input
+            type="text"
+            id="searchChatInput"
+            placeholder="Ask a follow-up question..."
+            autocomplete="off"
+            aria-label="Search chat input"
+          >
+        </div>
+        <button type="submit" class="send-btn" title="Send" aria-label="Send">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="22" y1="2" x2="11" y2="13"/>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    function applySavedTheme() {
+      const isDark = localStorage.getItem('campusmate-dark-theme') === 'true';
+      if (isDark) document.documentElement.setAttribute('data-theme', 'dark');
+      else document.documentElement.removeAttribute('data-theme');
+    }
+
+    function toggleSearchChatTheme() {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      localStorage.setItem('campusmate-dark-theme', (!isDark).toString());
+      applySavedTheme();
+    }
+
+    function escapeHtml(text) {
+      if (text === null || text === undefined) return '';
+      const div = document.createElement('div');
+      div.textContent = String(text);
+      return div.innerHTML;
+    }
+
+    function appendUserMessage(text) {
+      const container = document.getElementById('searchChatMessages');
+      if (!container) return;
+      const msgDiv = document.createElement('div');
+      msgDiv.className = 'message user-message';
+      msgDiv.innerHTML = `
+        <div class="avatar user-avatar">YOU</div>
+        <div class="message-content">
+          <div class="message-header">
+            <strong>Student</strong>
+            <span class="time-label">${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+          </div>
+          <div class="message-body"><p>${escapeHtml(text)}</p></div>
+        </div>
+      `;
+      container.appendChild(msgDiv);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function appendLoadingMessage() {
+      const container = document.getElementById('searchChatMessages');
+      if (!container) return '';
+      const id = 'loading_' + Date.now();
+      const msgDiv = document.createElement('div');
+      msgDiv.id = id;
+      msgDiv.className = 'message bot-message';
+      msgDiv.innerHTML = `
+        <div class="avatar bot-avatar">CM</div>
+        <div class="message-content">
+          <div class="message-header">
+            <strong>CampusMate Search Assistant</strong>
+            <span class="time-label">Searching knowledge base...</span>
+          </div>
+          <div class="message-body">
+            <div class="typing-dots">
+              <span class="typing-dot"></span>
+              <span class="typing-dot"></span>
+              <span class="typing-dot"></span>
+            </div>
+          </div>
+        </div>
+      `;
+      container.appendChild(msgDiv);
+      container.scrollTop = container.scrollHeight;
+      return id;
+    }
+
+    function appendBotMessage(answer, sources, confidence) {
+      const container = document.getElementById('searchChatMessages');
+      if (!container) return;
+      const msgDiv = document.createElement('div');
+      msgDiv.className = 'message bot-message';
+      const renderedHtml = window.marked
+        ? marked.parse(answer)
+        : `<p>${escapeHtml(answer).replace(/\n/g, '<br>')}</p>`;
+
+      let citationsHtml = '';
+      if (sources && sources.length > 0) {
+        const listId = 'cit_' + Date.now();
+        citationsHtml = `
+          <div class="citations-wrapper">
+            <div class="citations-toggle" onclick="document.getElementById('${listId}').classList.toggle('show')">
+              <span>📚 Verified Institutional Sources (${sources.length} passages • ${confidence}% Match)</span>
+              <span>▾</span>
+            </div>
+            <div class="citations-list" id="${listId}">
+              ${sources.map((s, idx) => {
+                const srcLabel = typeof s.source === 'string' ? s.source : (s.filename || 'Document');
+                const simVal = typeof s.similarity === 'number' ? s.similarity : 0;
+                return `
+                  <div class="citation-item">
+                    <div class="citation-item-header">
+                      <span>[#${idx + 1}] ${escapeHtml(srcLabel)}</span>
+                      <span>${simVal}% relevance</span>
+                    </div>
+                    <div class="citation-item-text">${escapeHtml((s.text || '').trim())}</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      msgDiv.innerHTML = `
+        <div class="avatar bot-avatar">CM</div>
+        <div class="message-content">
+          <div class="message-header">
+            <strong>CampusMate Search Assistant</strong>
+            <span class="time-label">${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+          </div>
+          <div class="message-body">
+            ${renderedHtml}
+            ${citationsHtml}
+          </div>
+        </div>
+      `;
+      container.appendChild(msgDiv);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    async function submitSearchQuery(text) {
+      appendUserMessage(text);
+      const loadingId = appendLoadingMessage();
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: text, top_k: 4 })
+        });
+        const data = await res.json();
+        document.getElementById(loadingId)?.remove();
+        if (data && data.answer) {
+          appendBotMessage(data.answer, data.sources, data.confidence);
+        } else {
+          appendBotMessage('Unable to retrieve an answer. Please try again.', [], 0);
+        }
+      } catch (err) {
+        document.getElementById(loadingId)?.remove();
+        appendBotMessage('Connection error while querying CampusMate.', [], 0);
+      }
+    }
+
+    async function handleSearchChatSubmit(e) {
+      if (e) e.preventDefault();
+      const input = document.getElementById('searchChatInput');
+      if (!input) return;
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      await submitSearchQuery(text);
+    }
+
+    function clearSearchChat() {
+      const container = document.getElementById('searchChatMessages');
+      if (!container) return;
+      container.innerHTML = `
+        <div class="message bot-message">
+          <div class="avatar bot-avatar">CM</div>
+          <div class="message-content">
+            <div class="message-header">
+              <strong>CampusMate Search Assistant</strong>
+              <span class="time-label">Just now</span>
+            </div>
+            <div class="message-body"><p>Search chat cleared. Enter a new question below.</p></div>
+          </div>
+        </div>
+      `;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      applySavedTheme();
+      const params = new URLSearchParams(window.location.search);
+      const initialQuery = (params.get('q') || '').trim();
+      const input = document.getElementById('searchChatInput');
+      if (initialQuery) {
+        if (input) input.value = initialQuery;
+        submitSearchQuery(initialQuery);
+        if (input) input.value = '';
+      }
+      if (input) input.focus();
+    });
+  </script>
+</body>
+</html>

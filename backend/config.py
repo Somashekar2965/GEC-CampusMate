@@ -25,3 +25,5 @@ ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 
 STATIC_DIR = BASE_DIR / "static"
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
+
+VTU_NOTIFICATIONS_URL = os.getenv("VTU_NOTIFICATIONS_URL", "https://vtucircle.com/").strip() or "https://vtucircle.com/"

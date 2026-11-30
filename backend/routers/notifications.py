@@ -17,11 +17,13 @@ from typing import List, Optional
 from fastapi import APIRouter, Query
 import requests
 
+from backend.config import VTU_NOTIFICATIONS_URL
+
 router = APIRouter(prefix="/api", tags=["notifications"])
 logger = logging.getLogger(__name__)
 
-VTU_CIRCULARS_URL = "https://vtu.ac.in/en/category/administration-circulars/"
-VTU_CIRCULARS_FEED_URL = "https://vtu.ac.in/en/category/administration-circulars/feed/"
+VTU_CIRCULARS_URL = VTU_NOTIFICATIONS_URL
+VTU_CIRCULARS_FEED_URL = f"{VTU_NOTIFICATIONS_URL.rstrip('/')}/feed/"
 CACHE_TTL_SECONDS = 300  # 5 minutes
 
 _CACHE = {
@@ -33,34 +35,24 @@ _CACHE = {
 
 FALLBACK_CIRCULARS = [
     {
-        "id": "vtu-admin-portal",
-        "title": "VTU Administration Circulars — Official Portal",
-        "date": "Official Feed",
-        "published_iso": "",
-        "url": VTU_CIRCULARS_URL,
-        "pdf_url": VTU_CIRCULARS_URL,
-        "category": "Administration Circular",
-        "summary": "Live circulars could not be reached from this network. Open the official VTU Administration Circulars page directly.",
-    },
-    {
-        "id": "vtu-exam-circulars",
-        "title": "VTU Examination Circulars & Time Tables",
+        "id": "vtu-circle-portal",
+        "title": "VTU Circle — Official VTU Notifications & Circulars Portal",
         "date": "Official Portal",
         "published_iso": "",
-        "url": "https://vtu.ac.in/en/category/examination/",
-        "pdf_url": "https://vtu.ac.in/en/category/examination/",
-        "category": "Examination Circular",
-        "summary": "Check VTU semester examination schedules, revaluation notifications, and hall ticket notices.",
+        "url": VTU_NOTIFICATIONS_URL,
+        "pdf_url": VTU_NOTIFICATIONS_URL,
+        "category": "VTU Notifications",
+        "summary": "Open VTU Circle directly for the latest VTU circulars, timetables, results, and student notifications.",
     },
     {
-        "id": "vtu-academic-calendar",
-        "title": "VTU Academic Calendar & Regulations",
+        "id": "vtu-circle-results-notes",
+        "title": "VTU Circle — Exam Updates, Time Tables & Results",
         "date": "Official Portal",
         "published_iso": "",
-        "url": "https://vtu.ac.in/en/academic-calendar/",
-        "pdf_url": "https://vtu.ac.in/en/academic-calendar/",
-        "category": "Academic Circular",
-        "summary": "View official VTU academic calendars, semester start/end dates, and CIE/SEE schedules.",
+        "url": VTU_NOTIFICATIONS_URL,
+        "pdf_url": VTU_NOTIFICATIONS_URL,
+        "category": "Examination Updates",
+        "summary": "Check VTU semester examination schedules, revaluation notifications, and updates on VTU Circle.",
     },
 ]
 
@@ -211,11 +203,11 @@ def _parse_rss_feed(xml_text: str, limit: int = 12) -> List[dict]:
 
 
 def _parse_html_fallback_links(html_text: str, limit: int = 12) -> List[dict]:
-    """Regex fallback for non-standard WordPress themes on vtu.ac.in."""
+    """Regex fallback for non-standard WordPress themes on the configured notifications portal."""
     items: List[dict] = []
     seen = set()
     pattern = re.compile(
-        r'<a[^>]+href=["\'](https?://vtu\.ac\.in/[^"\']+)["\'][^>]*>(.*?)</a>',
+        r'<a[^>]+href=["\'](https?://(?:vtucircle\.com|vtu\.ac\.in)/[^"\']+)["\'][^>]*>(.*?)</a>',
         re.IGNORECASE | re.DOTALL,
     )
     for href, inner in pattern.findall(html_text):

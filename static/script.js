@@ -17,6 +17,7 @@ let searchDebounceTimer = null;
 
 const ADMIN_TOKEN_STORAGE_KEY = 'campusmate-admin-token';
 const SEEN_CIRCULARS_KEY = 'campusmate-seen-vtu-circulars';
+let VTU_NOTIFICATIONS_URL = 'https://vtucircle.com/';
 
 const CATEGORY_CHIPS = {
   locations: [
@@ -650,7 +651,11 @@ function selectAutocompleteItem(item) {
     appendVtuCircularMessage(item.payload, true);
   } else if (item.action === 'chat') {
     const q = typeof item.payload === 'string' ? item.payload : item.title;
-    sendQueryToChat(q);
+    if (currentView === 'home') {
+      window.location.href = `/search-chat?q=${encodeURIComponent(q)}`;
+    } else {
+      sendQueryToChat(q);
+    }
   }
 }
 
@@ -688,7 +693,9 @@ function filterChips(category) {
     chip.type = 'button';
     chip.className = 'chip';
     chip.textContent = question;
-    chip.onclick = () => sendQueryToChat(question);
+    chip.onclick = () => {
+      window.location.href = `/search-chat?q=${encodeURIComponent(question)}`;
+    };
     container.appendChild(chip);
   });
 }
@@ -707,34 +714,42 @@ async function refreshVtuCirculars(force = false) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
 
+    if (data.source_url) {
+      VTU_NOTIFICATIONS_URL = data.source_url;
+    }
+    const portalLink = document.getElementById('vtuPortalLink');
+    if (portalLink) {
+      portalLink.href = VTU_NOTIFICATIONS_URL;
+    }
+
     vtuCircularsCache = Array.isArray(data.circulars) ? data.circulars : [];
     renderPinnedCirculars(vtuCircularsCache, data);
     processNewCircularsInChat(vtuCircularsCache, force);
 
     const statusLabel = data.status === 'live'
-      ? 'Live from vtu.ac.in'
+      ? 'Live from VTU Circle'
       : data.status === 'cached'
         ? 'Synced (Cached)'
-        : 'Official Portal Links';
+        : 'VTU Circle Portal';
 
     if (badge) badge.textContent = `VTU Feed: ${statusLabel}`;
     if (metaEl) {
       const timeStr = data.fetched_at ? new Date(data.fetched_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-      metaEl.textContent = `${vtuCircularsCache.length} circulars • Updated ${timeStr}`;
+      metaEl.textContent = `${vtuCircularsCache.length} notifications • Updated ${timeStr}`;
     }
   } catch (err) {
     console.error('VTU circulars fetch error:', err);
-    if (badge) badge.textContent = 'VTU Feed: Offline Fallback';
-    if (metaEl) metaEl.textContent = 'Could not reach circulars endpoint';
+    if (badge) badge.textContent = 'VTU Feed: VTU Circle Portal';
+    if (metaEl) metaEl.textContent = 'Open VTU Circle directly';
     const listEl = document.getElementById('vtuPinnedList');
     if (listEl) {
       listEl.innerHTML = `
         <div class="vtu-pinned-item">
           <div class="vtu-pinned-item-info">
-            <div class="vtu-pinned-item-title">VTU Administration Circulars Portal</div>
-            <div class="vtu-pinned-item-date">Open directly on vtu.ac.in</div>
+            <div class="vtu-pinned-item-title">VTU Circle — Official VTU Notifications Portal</div>
+            <div class="vtu-pinned-item-date">Open directly on vtucircle.com</div>
           </div>
-          <a class="vtu-open-link" href="https://vtu.ac.in/en/category/administration-circulars/" target="_blank" rel="noopener noreferrer">Open Portal ↗</a>
+          <a class="vtu-open-link" href="${escapeAttribute(VTU_NOTIFICATIONS_URL)}" target="_blank" rel="noopener noreferrer">Open Official VTU Notifications ↗</a>
         </div>
       `;
     }
@@ -753,7 +768,7 @@ function renderPinnedCirculars(circulars, meta) {
   }
 
   listEl.innerHTML = circulars.slice(0, 5).map(circ => {
-    const link = circ.pdf_url || circ.url || 'https://vtu.ac.in/en/category/administration-circulars/';
+    const link = circ.pdf_url || circ.url || VTU_NOTIFICATIONS_URL;
     return `
       <div class="vtu-pinned-item">
         <div class="vtu-pinned-item-info">
@@ -819,7 +834,7 @@ function appendVtuCircularMessage(circular, forceScroll = true) {
   if (postedCircularIdsInSession.has(circular.id) && !forceScroll) return;
   postedCircularIdsInSession.add(circular.id);
 
-  const link = circular.pdf_url || circular.url || 'https://vtu.ac.in/en/category/administration-circulars/';
+  const link = circular.pdf_url || circular.url || VTU_NOTIFICATIONS_URL;
   const msgDiv = document.createElement('div');
   msgDiv.className = 'message vtu-circular-msg';
   msgDiv.innerHTML = `
@@ -850,11 +865,8 @@ function handleSendMessageHome() {
   if (!input) return;
   const text = input.value.trim();
   if (!text) return;
-  input.value = '';
-  const clearBtn = document.getElementById('clearSearchBtn');
-  if (clearBtn) clearBtn.style.display = 'none';
   hideAutocomplete();
-  sendQueryToChat(text);
+  window.location.href = `/search-chat?q=${encodeURIComponent(text)}`;
 }
 
 function sendQueryToChat(queryText) {

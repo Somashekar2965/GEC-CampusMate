@@ -58,6 +58,15 @@ def read_root():
     return {"message": "CampusMate backend is running. static/index.html not found.", "status": "ok"}
 
 
+@app.get("/search-chat")
+def read_search_chat():
+    """Serve the dedicated Home search chat page (isolated from Student Chat & VTU circulars)."""
+    search_chat_file = STATIC_DIR / "search_chat.html"
+    if search_chat_file.exists():
+        return FileResponse(str(search_chat_file))
+    return {"message": "CampusMate search_chat.html not found.", "status": "error"}
+
+
 @app.get("/health")
 def health():
     return {
