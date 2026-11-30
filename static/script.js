@@ -1,11 +1,24 @@
-// CampusMate Interactive Client
-let currentTab = 'chat';
+// CampusMate Interactive Client - Modern UI
+
+// Initialize variables first
+let currentView = 'home';
 let activeCategory = 'all';
 let activeLocationCategory = 'all';
-<<<<<<< HEAD
-=======
-let sessionHistory = []; // Store recent Q&A for context
->>>>>>> 46ae29f (Initial commit: CampusMate UI and features)
+let sessionHistory = [];
+let currentDeleteFilename = '';
+let adminAuthenticated = false;
+let adminAuthToken = '';
+
+// Sample questions for autocomplete and chat suggestions
+const SAMPLE_QUESTIONS = [
+  "Where is the Principal office and Exam section?",
+  "How to apply for SSP Karnataka Scholarship?",
+  "What is the minimum attendance requirement at GEC Hassan?",
+  "How to get KSRTC Student Bus Pass via Seva Sindhu?",
+  "What is the passing criteria for VTU CIE and SEE?",
+  "Where is the CSE Department and HOD cabin?",
+  "How to reach Central Library and Digital Library?"
+];
 
 const CATEGORY_CHIPS = {
   all: [
@@ -232,218 +245,321 @@ const CAMPUS_LOCATIONS = [
     floor: "City Transit",
     room: "GEC Hassan Stop",
     directions: "Auto-rickshaws available 24/7 directly from station exit (~12 mins) directly to campus gate."
-  },
-  {
-    name: "Faculty Board Room & Conference Hall",
-    category: "admin",
-    block: "Administrative Block",
-    floor: "Ground Floor",
-    room: "Room 110",
-    directions: "Left wing of the Administrative Block ground floor, past the SWO office."
-  },
-  {
-    name: "Central Server Room & Campus Network Centre",
-    category: "admin",
-    block: "Administrative Block",
-    floor: "First Floor",
-    room: "Room 204",
-    directions: "First floor of the Administrative Block, adjacent to the TPC corridor."
-  },
-  {
-    name: "Visitor's Waiting Lounge & Helpdesk",
-    category: "admin",
-    block: "Administrative Block",
-    floor: "Ground Floor",
-    room: "Main Lobby",
-    directions: "Right inside the main portico entrance lobby; first point of contact for visitors."
-  },
-  {
-    name: "Analog & Digital Electronics Laboratory",
-    category: "academic1",
-    block: "Academic Block 1",
-    floor: "Ground Floor",
-    room: "Room 115",
-    directions: "Ground floor of Academic Block 1, opposite the ECE HOD chamber."
-  },
-  {
-    name: "DBMS & Web Technology Laboratory",
-    category: "academic1",
-    block: "Academic Block 1",
-    floor: "First Floor",
-    room: "Room 216",
-    directions: "First floor of Academic Block 1, next to the CSE faculty wing."
-  },
-  {
-    name: "Computer Networks & IoT Research Lab",
-    category: "academic1",
-    block: "Academic Block 1",
-    floor: "Second Floor",
-    room: "Room 315",
-    directions: "Second floor of Academic Block 1, north wing."
-  },
-  {
-    name: "Department of Basic Sciences & Humanities",
-    category: "academic2",
-    block: "Academic Block 2",
-    floor: "First Floor",
-    room: "Room C-201",
-    directions: "First floor of Academic Block 2, accessible via the west stairwell."
-  },
-  {
-    name: "Engineering Physics Laboratory",
-    category: "academic2",
-    block: "Academic Block 2",
-    floor: "First Floor",
-    room: "Room C-205",
-    directions: "First floor of Academic Block 2, adjacent to Basic Sciences department."
-  },
-  {
-    name: "Engineering Chemistry Laboratory",
-    category: "academic2",
-    block: "Academic Block 2",
-    floor: "First Floor",
-    room: "Room C-208",
-    directions: "First floor of Academic Block 2, next to the Physics lab."
-  },
-  {
-    name: "Language & Communication Skills Lab",
-    category: "academic2",
-    block: "Academic Block 2",
-    floor: "First Floor",
-    room: "Room C-212",
-    directions: "First floor of Academic Block 2, near the Civil department stairwell."
-  },
-  {
-    name: "Surveying Laboratory & Equipment Store",
-    category: "academic2",
-    block: "Academic Block 2",
-    floor: "Ground Floor",
-    room: "Room C-104",
-    directions: "Ground floor of Academic Block 2, Civil Engineering wing."
-  },
-  {
-    name: "Concrete & Highway Materials Testing Lab",
-    category: "academic2",
-    block: "Academic Block 2",
-    floor: "Ground Floor",
-    room: "Room C-108",
-    directions: "Ground floor of Academic Block 2, adjacent to the Surveying lab."
-  },
-  {
-    name: "CADD / CAM Laboratory",
-    category: "academic2",
-    block: "Academic Block 2",
-    floor: "Second Floor",
-    room: "Room M-305",
-    directions: "Second floor of Academic Block 2, Mechanical Engineering wing."
-  },
-  {
-    name: "Mechanical Workshop Complex",
-    category: "amenities",
-    block: "Rear Campus (Behind Academic Block 2)",
-    floor: "Ground Level",
-    room: "Workshop Sheds 1 & 2",
-    directions: "Walk past Academic Block 2 towards the rear gate; machine shop, foundry and forging sheds."
-  },
-  {
-    name: "Sports Complex & Playground",
-    category: "amenities",
-    block: "Behind Library Block",
-    floor: "Open Ground",
-    room: "Cricket/Football Ground, Gymnasium",
-    directions: "Located behind the Central Library; full-size cricket/football ground, volleyball court and indoor gym."
-  },
-  {
-    name: "Girls' Common Room",
-    category: "amenities",
-    block: "Academic Block 1",
-    floor: "Ground Floor",
-    room: "Room 102",
-    directions: "Ground floor of Academic Block 1 with restroom and first-aid facilities."
-  },
-  {
-    name: "Boys' Common Room",
-    category: "amenities",
-    block: "Academic Block 2",
-    floor: "Ground Floor",
-    room: "Room C-102",
-    directions: "Ground floor of Academic Block 2 with restroom facilities."
   }
 ];
 
-document.addEventListener('DOMContentLoaded', () => {
-  renderChips('all');
-  renderLocations();
-  populateGmapsDestinations();
-  loadAdminStats();
-  loadDocumentsList();
-});
+// Theme Management
+let isDarkTheme = false;
 
-// Tab Switching
-function switchTab(tab) {
-  currentTab = tab;
-  const sections = {
-    chat: document.getElementById('chatSection'),
-    directions: document.getElementById('directionsSection'),
-    calc: document.getElementById('calcSection'),
-    admin: document.getElementById('adminSection')
-  };
-  const buttons = {
-    chat: document.getElementById('tabChatBtn'),
-    directions: document.getElementById('tabDirectionsBtn'),
-    calc: document.getElementById('tabCalcBtn'),
-    admin: document.getElementById('tabAdminBtn')
-  };
+function toggleTheme() {
+  isDarkTheme = !isDarkTheme;
+  const html = document.documentElement;
+  const toggleBtn = document.getElementById('themeToggle');
+  const themeIcon = document.getElementById('themeIcon');
 
-  Object.keys(sections).forEach(k => {
-    if (sections[k]) sections[k].classList.remove('active');
-    if (buttons[k]) buttons[k].classList.remove('active');
-  });
+  if (isDarkTheme) {
+    html.setAttribute('data-theme', 'dark');
+    toggleBtn.classList.add('active');
+    themeIcon.innerHTML = '<path d="M21 12.79A9 9 0 0112.79 21c-5.52 0-10-4.48-10-10 0-2.65 1.05-5.05 2.77-6.77A9 9 0 0112.79 21z"/>';
+  } else {
+    html.removeAttribute('data-theme');
+    toggleBtn.classList.remove('active');
+    themeIcon.innerHTML = '<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="2" x2="12" y2="4"></line><line x1="12" y1="20" x2="12" y2="22"></line><line x1="4.93" y1="4.93" x2="6.76" y2="6.76"></line><line x1="17.24" y1="17.24" x2="19.07" y2="18.87"></line><line x1="4.93" y1="21.07" x2="6.76" y2="19.24"></line><line x1="17.24" y1="2.76" x2="19.07" y2="4.59"></line><line x1="2" y1="12" x2="4" y2="12"></line><line x1="20" y1="12" x2="22" y2="12"></line><line x1="7.24" y1="4.76" x2="8.28" y2="5.7"></line><line x1="15.72" y1="15.3" x2="14.68" y2="16.26"></line><line x1="7.24" y1="19.24" x2="8.28" y2="18.3"></line><line x1="15.72" y1="8.7" x2="14.68" y2="7.74"></line>';
+  }
 
-  if (sections[tab]) sections[tab].classList.add('active');
-  if (buttons[tab]) buttons[tab].classList.add('active');
+  // Save preference
+  localStorage.setItem('campusmate-dark-theme', isDarkTheme.toString());
+}
 
-  if (tab === 'directions') {
-    renderLocations();
-  } else if (tab === 'admin') {
-    loadAdminStats();
-    loadDocumentsList();
+function initTheme() {
+  const savedTheme = localStorage.getItem('campusmate-dark-theme');
+  isDarkTheme = savedTheme === 'true';
+
+  const html = document.documentElement;
+  const toggleBtn = document.getElementById('themeToggle');
+  const themeIcon = document.getElementById('themeIcon');
+
+  if (isDarkTheme) {
+    html.setAttribute('data-theme', 'dark');
+    toggleBtn.classList.add('active');
+    themeIcon.innerHTML = '<path d="M21 12.79A9 9 0 0112.79 21c-5.52 0-10-4.48-10-10 0-2.65 1.05-5.05 2.77-6.77A9 9 0 0112.79 21z"/>';
   }
 }
 
-// Category Chips Filtering
-function filterChips(category) {
-  activeCategory = category;
-  document.querySelectorAll('.cat-pill').forEach(btn => btn.classList.remove('active'));
-  const activeBtn = event.currentTarget || document.querySelector(`.cat-pill[onclick*="'${category}'"]`);
-  if (activeBtn) activeBtn.classList.add('active');
-  renderChips(category);
+function toggleSidebar() {
+  const sidebar = document.querySelector('.sidebar');
+  const mainContent = document.querySelector('.main-content');
+  const overlay = document.querySelector('.sidebar-drawer-overlay');
+  const drawer = document.querySelector('.sidebar-drawer');
+
+  if (!sidebar || !mainContent || !overlay || !drawer) return;
+
+  // Toggle sidebar visibility
+  sidebar.classList.toggle('sidebar-drawer-open');
+  mainContent.classList.toggle('main-content-expanded');
+  overlay.classList.toggle('show');
+  drawer.classList.toggle('show');
 }
 
-function renderChips(category) {
-  const container = document.getElementById('quickChips');
-  container.innerHTML = '';
-  const list = CATEGORY_CHIPS[category] || CATEGORY_CHIPS['all'];
+function switchView(viewName) {
+  // Hide all view sections
+  const viewSections = document.querySelectorAll('.view-section');
+  viewSections.forEach(section => {
+    section.classList.remove('active');
+  });
 
-  list.forEach(q => {
-    const chip = document.createElement('button');
-    chip.className = 'chip';
-    chip.textContent = q;
-    chip.onclick = () => {
-      const input = document.getElementById('userInput');
-      input.value = q;
-      input.focus();
-      document.getElementById('chatForm').dispatchEvent(new Event('submit', { cancelable: true }));
+  // Update sidebar nav items
+  const navItems = document.querySelectorAll('.nav-item');
+  navItems.forEach(item => {
+    item.classList.remove('active');
+    if (item.getAttribute('data-view') === viewName) {
+      item.classList.add('active');
+    }
+  });
+
+  // Show the active view section
+  const activeSection = document.getElementById(viewName + 'View');
+  if (activeSection) {
+    activeSection.classList.add('active');
+  }
+
+  // Update status bar text
+  const statusText = document.getElementById('statusText');
+  if (statusText) {
+    const statusMap = {
+      'home': 'Verified Knowledge Base',
+      'chat': 'Verified Knowledge Base',
+      'directions': 'Campus Location Guide',
+      'calc': 'VTU Regulation Tools',
+      'admin': 'Admin Dashboard'
     };
-    container.appendChild(chip);
+    statusText.textContent = statusMap[viewName] || 'Verified Knowledge Base';
+  }
+}
+
+// Initialize current view from URL or default
+document.addEventListener('DOMContentLoaded', function() {
+  initTheme();
+  initAutocomplete();
+  initSessionHistory();
+  renderLocations();
+  initCampusMap();
+  initCampusMapHover();
+
+  // Set up sidebar nav item click handlers
+  const navItems = document.querySelectorAll('.nav-item');
+
+  // Set up 3-dots menu toggle for sidebar drawer
+  const menuBtn = document.querySelector('.menu-btn');
+  if (menuBtn) {
+    menuBtn.addEventListener('click', toggleSidebar);
+  }
+
+  // Set up overlay click to close drawer
+  const overlay = document.querySelector('.sidebar-drawer-overlay');
+  if (overlay) {
+    overlay.addEventListener('click', toggleSidebar);
+  }
+
+  // Set up sidebar nav item click handlers
+  navItems.forEach(item => {
+    item.addEventListener('click', function() {
+      const view = this.getAttribute('data-view');
+      if (view) {
+        switchView(view);
+      }
+    });
+  });
+
+  // Also handle the home view default
+  if (!window.location.hash || window.location.hash === '#') {
+    switchView('home');
+  } else {
+    switchView(window.location.hash.substring(1));
+  }
+});
+
+// Prefix Autocomplete functionality - single letter matching
+function initAutocomplete() {
+  const homeInput = document.getElementById('userInput');
+  const chatInput = document.getElementById('chatInput');
+  const clearSearchBtn = document.getElementById('clearSearchBtn');
+
+  if (homeInput && clearSearchBtn) {
+    homeInput.addEventListener('input', function() {
+      const val = this.value;
+      if (val.length > 0) {
+        clearSearchBtn.style.display = 'flex';
+      } else {
+        clearSearchBtn.style.display = 'none';
+      }
+      showAutocomplete(val, this);
+    });
+  }
+
+  [homeInput, chatInput].forEach(input => {
+    if (!input) return;
+
+    if (input !== homeInput) {
+      input.addEventListener('input', function() {
+        showAutocomplete(this.value, this);
+      });
+    }
+
+    input.addEventListener('keydown', function(e) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        navigateAutocomplete(1);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        navigateAutocomplete(-1);
+      } else if (e.key === 'Enter') {
+        const active = document.querySelector('.autocomplete-item.active');
+        if (active) {
+          e.preventDefault();
+          const q = active.textContent;
+          input.value = q;
+          if (clearSearchBtn && input === homeInput) {
+            clearSearchBtn.style.display = 'flex';
+          }
+          hideAutocomplete();
+          if (input === homeInput) {
+            handleSendMessageHome();
+          } else {
+            handleSendMessage();
+          }
+        }
+      } else if (e.key === 'Escape') {
+        hideAutocomplete();
+      }
+    });
   });
 }
 
-// CAMPUS LOCATIONS DIRECTORY
+function clearHomeSearch() {
+  const homeInput = document.getElementById('userInput');
+  const clearSearchBtn = document.getElementById('clearSearchBtn');
+  if (homeInput) {
+    homeInput.value = '';
+    homeInput.focus();
+  }
+  if (clearSearchBtn) {
+    clearSearchBtn.style.display = 'none';
+  }
+  hideAutocomplete();
+}
+
+let activeAutocompleteIndex = -1;
+
+function showAutocomplete(query, targetInput) {
+  let dropdown = document.getElementById('autocompleteDropdown');
+
+  // If targetInput is chatInput, create or use a chat dropdown
+  if (targetInput && targetInput.id === 'chatInput') {
+    let chatDropdown = document.getElementById('chatAutocompleteDropdown');
+    if (!chatDropdown) {
+      chatDropdown = document.createElement('div');
+      chatDropdown.id = 'chatAutocompleteDropdown';
+      chatDropdown.className = 'autocomplete-dropdown';
+      targetInput.parentElement.appendChild(chatDropdown);
+    }
+    dropdown = chatDropdown;
+  }
+
+  if (!dropdown) return;
+  dropdown.innerHTML = '';
+  activeAutocompleteIndex = -1;
+
+  if (!query || query.trim().length < 1) {
+    dropdown.style.display = 'none';
+    return;
+  }
+
+  const q = query.toLowerCase().trim();
+
+  // Prefix matching: find suggestions starting with the query, then those containing it
+  const startsWithMatches = SAMPLE_QUESTIONS.filter(item =>
+    item.toLowerCase().startsWith(q)
+  );
+
+  const includesMatches = SAMPLE_QUESTIONS.filter(item =>
+    !item.toLowerCase().startsWith(q) && item.toLowerCase().includes(q)
+  );
+
+  const matches = [...startsWithMatches, ...includesMatches].slice(0, 8);
+
+  if (matches.length === 0) {
+    dropdown.style.display = 'none';
+    return;
+  }
+
+  matches.forEach((item, idx) => {
+    const div = document.createElement('div');
+    div.className = 'autocomplete-item';
+
+    // Highlight the matching prefix/substring
+    const matchIndex = item.toLowerCase().indexOf(q);
+    if (matchIndex >= 0) {
+      const before = item.substring(0, matchIndex);
+      const match = item.substring(matchIndex, matchIndex + q.length);
+      const after = item.substring(matchIndex + q.length);
+      div.innerHTML = `${escapeHtml(before)}<strong>${escapeHtml(match)}</strong>${escapeHtml(after)}`;
+    } else {
+      div.textContent = item;
+    }
+
+    div.onclick = () => {
+      if (targetInput) {
+        targetInput.value = item;
+        hideAutocomplete();
+        if (targetInput.id === 'userInput') {
+          handleSendMessageHome();
+        } else {
+          handleSendMessage();
+        }
+      }
+    };
+    dropdown.appendChild(div);
+  });
+
+  dropdown.style.display = 'block';
+}
+
+function navigateAutocomplete(direction) {
+  const dropdown = document.getElementById('autocompleteDropdown');
+  const chatDropdown = document.getElementById('chatAutocompleteDropdown');
+  const activeDropdown = (dropdown && dropdown.style.display === 'block') ? dropdown : chatDropdown;
+
+  if (!activeDropdown || activeDropdown.style.display !== 'block') return;
+
+  const items = activeDropdown.querySelectorAll('.autocomplete-item');
+  if (items.length === 0) return;
+
+  if (activeAutocompleteIndex >= 0) {
+    items[activeAutocompleteIndex].classList.remove('active');
+  }
+
+  activeAutocompleteIndex += direction;
+  if (activeAutocompleteIndex >= items.length) activeAutocompleteIndex = 0;
+  if (activeAutocompleteIndex < 0) activeAutocompleteIndex = items.length - 1;
+
+  items[activeAutocompleteIndex].classList.add('active');
+  items[activeAutocompleteIndex].scrollIntoView({ block: 'nearest' });
+}
+
+function hideAutocomplete() {
+  const dropdown = document.getElementById('autocompleteDropdown');
+  const chatDropdown = document.getElementById('chatAutocompleteDropdown');
+  if (dropdown) dropdown.style.display = 'none';
+  if (chatDropdown) chatDropdown.style.display = 'none';
+  activeAutocompleteIndex = -1;
+}
+
+// Location filtering functions
 function filterLocationCategory(cat) {
   activeLocationCategory = cat;
   document.querySelectorAll('.l-pill').forEach(btn => btn.classList.remove('active'));
-  const activeBtn = event.currentTarget || document.querySelector(`.l-pill[onclick*="'${cat}'"]`);
+  const activeBtn = document.querySelector(`.l-pill[onclick*="'${cat}'"]`);
   if (activeBtn) activeBtn.classList.add('active');
   renderLocations();
 }
@@ -452,24 +568,41 @@ function filterLocations() {
   renderLocations();
 }
 
+function scrollToLocation(category) {
+  // Scroll to the location grid and filter by category
+  const grid = document.getElementById('locationsGrid');
+  if (grid) {
+    grid.scrollIntoView({ behavior: 'smooth' });
+  }
+  // Filter after scroll
+  setTimeout(() => {
+    activeLocationCategory = category;
+    document.querySelectorAll('.l-pill').forEach(btn => btn.classList.remove('active'));
+    renderLocations();
+  }, 500);
+}
+
 function renderLocations() {
   const grid = document.getElementById('locationsGrid');
   if (!grid) return;
-  const search = (document.getElementById('locationSearchInput')?.value || '').toLowerCase().trim();
+  const searchInput = document.getElementById('locationSearchInput');
+  const search = (searchInput?.value || '').toLowerCase().trim();
 
   let filtered = CAMPUS_LOCATIONS.filter(item => {
     const matchCat = (activeLocationCategory === 'all' || item.category === activeLocationCategory);
-    const matchSearch = !search || 
-      item.name.toLowerCase().includes(search) || 
-      item.block.toLowerCase().includes(search) || 
-      item.directions.toLowerCase().includes(search) || 
+    const matchSearch = !search ||
+      item.name.toLowerCase().includes(search) ||
+      item.block.toLowerCase().includes(search) ||
+      item.directions.toLowerCase().includes(search) ||
       item.room.toLowerCase().includes(search);
     return matchCat && matchSearch;
   });
 
   grid.innerHTML = '';
   if (filtered.length === 0) {
-    grid.innerHTML = `<div class="text-center text-muted" style="grid-column: 1/-1; padding: 30px;">No campus locations match your search. Try searching for "Principal", "Exam", "CSE", "Library", or "Hostel".</div>`;
+    grid.innerHTML = `<div class="text-center" style="grid-column: 1/-1; padding: 30px; color: var(--text-muted);">
+      No campus locations match your search. Try searching for "Principal", "Exam", "CSE", "Library", or "Hostel".
+    </div>`;
     return;
   }
 
@@ -482,15 +615,15 @@ function renderLocations() {
         <span class="loc-floor">📍 ${item.floor}</span>
       </div>
       <div class="loc-name">${escapeHtml(item.name)}</div>
-      <div class="loc-meta">
+      <div class="loc-details">
         <div><strong>Block:</strong> ${escapeHtml(item.block)}</div>
         <div><strong>Room / Wing:</strong> <code>${escapeHtml(item.room)}</code></div>
       </div>
-      <div class="loc-directions-box">
+      <div class="loc-directions">
         <strong>Walking Directions:</strong><br>${escapeHtml(item.directions)}
       </div>
-      <button class="loc-btn-ask" onclick="askLocationInChat('${escapeHtml(item.name)}')">
-        💬 Ask AI Assistant about this location &rarr;
+      <button class="loc-btn" onclick="askLocationInChat('${escapeHtml(item.name)}')">
+        Ask AI about this location
       </button>
     `;
     grid.appendChild(card);
@@ -498,27 +631,86 @@ function renderLocations() {
 }
 
 function askLocationInChat(locName) {
-  switchTab('chat');
+  switchView('chat');
   const input = document.getElementById('userInput');
+  if (!input) return;
   input.value = `Where is ${locName} and how do I reach it?`;
-  document.getElementById('chatForm').dispatchEvent(new Event('submit', { cancelable: true }));
+  input.focus();
 }
 
-// Chat Handling
-function handleKeyDown(e) {
+// Voice input
+function startVoiceInput() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    // Fallback: show a message and put focus in chat input
+    const input = document.getElementById('userInput');
+    if (input) {
+      input.placeholder = "Voice not supported - type your question instead";
+      input.focus();
+    }
+    alert("Voice recognition is not supported in this browser. Please use Chrome or Edge.");
+    return;
+  }
+  const recognition = new SpeechRecognition();
+  recognition.lang = 'en-IN';
+  recognition.onstart = () => {
+    const input = document.getElementById('userInput');
+    if (input) input.placeholder = "Listening... speak now...";
+  };
+  recognition.onresult = (e) => {
+    const text = e.results[0][0].transcript;
+    const input = document.getElementById('userInput');
+    if (input) {
+      input.value = text;
+      input.placeholder = "Ask a question...";
+    }
+    document.getElementById('chatForm')?.dispatchEvent(new Event('submit', { cancelable: true }));
+  };
+  recognition.onerror = () => {
+    const input = document.getElementById('userInput');
+    if (input) input.placeholder = "Ask a question...";
+  };
+  recognition.start();
+}
+
+// Chat Handling (when chat tab is active)
+function handleChatKeyDown(e) {
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
-    document.getElementById('chatForm').dispatchEvent(new Event('submit', { cancelable: true }));
+    const input = document.getElementById('chatInput');
+    if (input && input.value.trim()) {
+      handleSendMessage();
+    }
   }
 }
 
+// Also alias for compatibility
+function handleKeyDown(e) {
+  handleChatKeyDown(e);
+}
+
+// Home page key handler
+function handleHomeKeyDown(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    const input = document.getElementById('userInput');
+    if (input && input.value.trim()) {
+      handleSendMessageHome();
+    }
+  }
+}
+
+// Handle sending message from chat view - uses chatInput
 async function handleSendMessage(e) {
   if (e) e.preventDefault();
-  const input = document.getElementById('userInput');
+  const input = document.getElementById('chatInput');
+  if (!input) return;
   const text = input.value.trim();
   if (!text) return;
 
-  // Add user message
+  hideAutocomplete();
+
+  // Add user message to chat
   appendUserMessage(text);
   input.value = '';
   input.style.height = 'auto';
@@ -536,18 +728,26 @@ async function handleSendMessage(e) {
     const data = await response.json();
     removeMessage(loadingId);
 
-    appendBotMessage(data.answer, data.sources, data.confidence, data.grounded);
-<<<<<<< HEAD
-=======
+    // data should have: answer, sources, confidence, grounded
+    if (data && data.answer) {
+      appendBotMessage(data.answer, data.sources, data.confidence, data.grounded);
+    } else {
+      appendBotMessage("An error occurred: Invalid response from backend.", [], 0, false);
+    }
 
-    // Update session history on the client side (sync with server-side history)
-    if (data.confidence > 0) {
-      sessionHistory.push({ question: text, answer: data.answer, confidence: data.confidence });
+    // Update session history
+    if (data && data.confidence > 0) {
+      sessionHistory.push({
+        question: text,
+        answer: data.answer,
+        confidence: data.confidence,
+        timestamp: new Date().toISOString()
+      });
       if (sessionHistory.length > 10) {
         sessionHistory = sessionHistory.slice(-10);
       }
+      saveSessionHistory();
     }
->>>>>>> 46ae29f (Initial commit: CampusMate UI and features)
   } catch (error) {
     removeMessage(loadingId);
     appendBotMessage("An error occurred while connecting to the CampusMate RAG backend. Please try again.", [], 0, false);
@@ -555,8 +755,88 @@ async function handleSendMessage(e) {
   }
 }
 
+// Handle home page search - switches to chat view and sends query
+async function handleSendMessageHome() {
+  const input = document.getElementById('userInput');
+  if (!input) return;
+  const text = input.value.trim();
+  if (!text) return;
+
+  hideAutocomplete();
+
+  // Switch to chat view first
+  switchView('chat');
+
+  // Wait a bit for the view to switch then send the message
+  setTimeout(() => {
+    // Set the chat input value
+    const chatInputEl = document.getElementById('chatInput');
+    if (chatInputEl) {
+      chatInputEl.value = text;
+      // Focus the chat input
+      chatInputEl.focus();
+    }
+
+    // Clear the home input
+    const homeInput = document.getElementById('userInput');
+    if (homeInput) {
+      homeInput.value = '';
+    }
+
+    // Get the chat container
+    const chatContainer = document.getElementById('chatMessages');
+    if (!chatContainer) return;
+
+    // Add user message to chat
+    appendUserMessage(text);
+
+    // Add bot loading message
+    const loadingId = appendLoadingMessage();
+
+    // Send to backend
+    (async () => {
+      try {
+        const response = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: text, top_k: 4 })
+        });
+
+        const data = await response.json();
+        removeMessage(loadingId);
+
+        if (data && data.answer) {
+          appendBotMessage(data.answer, data.sources, data.confidence, data.grounded);
+        } else {
+          appendBotMessage("An error occurred: Invalid response from backend.", [], 0, false);
+        }
+
+        // Update session history
+        if (data && data.confidence > 0) {
+          sessionHistory.push({
+            question: text,
+            answer: data.answer,
+            confidence: data.confidence,
+            timestamp: new Date().toISOString()
+          });
+          if (sessionHistory.length > 10) {
+            sessionHistory = sessionHistory.slice(-10);
+          }
+          saveSessionHistory();
+        }
+      } catch (error) {
+        removeMessage(loadingId);
+        appendBotMessage("An error occurred while connecting to the CampusMate RAG backend.", [], 0, false);
+        console.error(error);
+      }
+    })();
+  }, 100);
+}
+
+// Chat message functions (for when chat tab is active)
 function appendUserMessage(text) {
   const container = document.getElementById('chatContainer');
+  if (!container) return;
   const msgDiv = document.createElement('div');
   msgDiv.className = 'message user-message';
   msgDiv.innerHTML = `
@@ -577,6 +857,7 @@ function appendUserMessage(text) {
 
 function appendLoadingMessage() {
   const container = document.getElementById('chatContainer');
+  if (!container) return 'loading_null';
   const msgDiv = document.createElement('div');
   const id = 'loading_' + Date.now();
   msgDiv.id = id;
@@ -609,6 +890,7 @@ function removeMessage(id) {
 
 function appendBotMessage(answer, sources, confidence, grounded) {
   const container = document.getElementById('chatContainer');
+  if (!container) return;
   const msgDiv = document.createElement('div');
   const msgId = 'botmsg_' + Date.now();
   msgDiv.id = msgId;
@@ -704,34 +986,109 @@ function speakResponseText(msgId) {
   window.speechSynthesis.speak(utterance);
 }
 
-function startVoiceInput() {
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SpeechRecognition) {
-    alert("Voice recognition is not supported in this browser. Please use Chrome or Edge.");
-    return;
-  }
-  const recognition = new SpeechRecognition();
-  recognition.lang = 'en-IN';
-  recognition.onstart = () => {
-    const input = document.getElementById('userInput');
-    input.placeholder = "Listening... speak now...";
-  };
-  recognition.onresult = (e) => {
-    const text = e.results[0][0].transcript;
-    const input = document.getElementById('userInput');
-    input.value = text;
-    input.placeholder = "Ask where a department or office is, or ask about attendance, bus pass...";
-    document.getElementById('chatForm').dispatchEvent(new Event('submit', { cancelable: true }));
-  };
-  recognition.onerror = () => {
-    const input = document.getElementById('userInput');
-    input.placeholder = "Ask where a department or office is, or ask about attendance, bus pass...";
-  };
-  recognition.start();
+// Voice input handler alias
+function handleVoiceInput() {
+  startVoiceInput();
 }
 
-<<<<<<< HEAD
-=======
+// Topic chips filter for home page
+function filterChips(category) {
+  // Update active category
+  activeCategory = category;
+
+  // Update pill button states
+  document.querySelectorAll('.topic-pill').forEach(btn => btn.classList.remove('active'));
+  const activeBtn = Array.from(document.querySelectorAll('.topic-pill')).find(btn => btn.onclick && btn.onclick.toString().includes(category));
+  if (activeBtn) activeBtn.classList.add('active');
+
+  // Filter the sample questions displayed
+  const searchInput = document.getElementById('userInput');
+  if (searchInput && CATEGORY_CHIPS[category]) {
+    searchInput.value = '';
+    // Trigger autocomplete to show filtered results
+    showAutocomplete('', searchInput);
+  }
+}
+
+// Student Chat: Recent Activities localStorage persistence
+
+// Initialize session history from localStorage
+function initSessionHistory() {
+  const saved = localStorage.getItem('campusmate-session-history');
+  if (saved) {
+    try {
+      sessionHistory = JSON.parse(saved);
+    } catch (e) {
+      sessionHistory = [];
+    }
+  }
+}
+
+// Save session history to localStorage
+function saveSessionHistory() {
+  localStorage.setItem('campusmate-session-history', JSON.stringify(sessionHistory));
+}
+
+// Re-ask previous question from session history
+function reAskQuestion(entry) {
+  const question = entry.question;
+  const input = document.getElementById('chatInput');
+  if (!input) return;
+
+  // Add user message to chat
+  appendUserMessage(question);
+
+  // Add bot loading message
+  const loadingId = appendLoadingMessage();
+
+  // Send to backend
+  (async () => {
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: question, top_k: 4 })
+      });
+
+      const data = await response.json();
+      removeMessage(loadingId);
+
+      if (data && data.answer) {
+        appendBotMessage(data.answer, data.sources, data.confidence, data.grounded);
+      } else {
+        appendBotMessage("An error occurred: Invalid response from backend.", [], 0, false);
+      }
+
+      // Update session history
+      if (data && data.confidence > 0) {
+        sessionHistory.push({
+          question: question,
+          answer: data.answer,
+          confidence: data.confidence,
+          timestamp: new Date().toISOString()
+        });
+        if (sessionHistory.length > 10) {
+          sessionHistory = sessionHistory.slice(-10);
+        }
+        saveSessionHistory();
+      }
+    } catch (error) {
+      removeMessage(loadingId);
+      appendBotMessage("An error occurred while connecting to the CampusMate RAG backend.", [], 0, false);
+      console.error(error);
+    }
+  })();
+}
+
+function clearChatHistory() {
+  if (confirm('Are you sure you want to clear your chat history? This will remove all saved session history.')) {
+    sessionHistory = [];
+    saveSessionHistory();
+    renderSessionHistory();
+    alert('Chat history cleared successfully!');
+  }
+}
+
 function toggleSessionHistory() {
   const panel = document.getElementById('sessionHistoryPanel');
   if (panel) {
@@ -746,56 +1103,56 @@ function renderSessionHistory() {
 
   if (sessionHistory.length === 0) {
     historyContainer.innerHTML = `
-      <div style="padding: 15px; color: #666; font-style: italic;">
+      <div style="padding: 15px; color: #64748b; font-style: italic;">
         No session history yet. Ask questions to build up your session history.
       </div>
     `;
     return;
   }
 
-  let html = `<h4>📝 Session History (last ${sessionHistory.length} interactions)</h4><div class="history-list">`;
-  sessionHistory.slice().reverse().forEach((entry, idx) => {
+  let html = `<h4>📝 Session History</h4>`;
+  sessionHistory.slice().reverse().forEach((entry) => {
+    const time = entry.timestamp ? new Date(entry.timestamp).toLocaleTimeString() : new Date().toLocaleTimeString();
     html += `
-      <div class="history-item">
-        <strong>Q:</strong> ${escapeHtml(entry.question.substring(0, 80))}${entry.question.length > 80 ? '...' : ''}
-        <br><strong>A:</strong> ${entry.confidence > 0 ? `${entry.confidence}% confidence` : 'Low confidence'}
-        <br><small>${new Date().toLocaleTimeString()}</small>
+      <div style="margin-bottom: 12px; padding: 8px; background: #f8fafc; border-radius: 6px;">
+        <strong style="color: #1e3a8a;">${escapeHtml(entry.question.substring(0, 70))}${entry.question.length > 70 ? '...' : ''}</strong>
+        <br><span style="color: #64748b; font-size: 0.85rem;">${entry.confidence > 0 ? entry.confidence + '% confidence' : 'Low confidence'} · ${time}</span>
       </div>
     `;
   });
-  html += `</div>`;
 
   historyContainer.innerHTML = html;
 }
 
->>>>>>> 46ae29f (Initial commit: CampusMate UI and features)
 function clearChat() {
-  const container = document.getElementById('chatContainer');
-  container.innerHTML = `
-    <div class="message bot-message">
-      <div class="avatar bot-avatar">CM</div>
-      <div class="message-content">
-        <div class="message-header">
-          <strong>CampusMate Assistant</strong>
-          <span class="time-label">Just now</span>
-        </div>
-        <div class="message-body">
-          <p>Chat cleared. Ask any question about GEC Hassan!</p>
+  if (confirm('Are you sure you want to clear your chat history? This will remove all saved session history.')) {
+    sessionHistory = [];
+    saveSessionHistory();
+    renderSessionHistory();
+    const container = document.getElementById('chatContainer');
+    if (!container) return;
+    container.innerHTML = `
+      <div class="message bot-message">
+        <div class="avatar bot-avatar">CM</div>
+        <div class="message-content">
+          <div class="message-header">
+            <strong>CampusMate Assistant</strong>
+            <span class="time-label">Just now</span>
+          </div>
+          <div class="message-body">
+            <p>Chat cleared. Ask any question about GEC Hassan!</p>
+          </div>
         </div>
       </div>
-    </div>
-  `;
-<<<<<<< HEAD
-=======
-  // Also clear session history
-  sessionHistory = [];
->>>>>>> 46ae29f (Initial commit: CampusMate UI and features)
+    `;
+  }
 }
 
 // VTU CALCULATOR FUNCTIONS
 function calculatePassing() {
   const cieVal = parseFloat(document.getElementById('cieInput').value);
   const resultBox = document.getElementById('passResult');
+  if (!resultBox) return;
 
   if (isNaN(cieVal) || cieVal < 0 || cieVal > 50) {
     resultBox.className = "result-box";
@@ -806,7 +1163,7 @@ function calculatePassing() {
   if (cieVal < 20) {
     resultBox.className = "result-box fail";
     resultBox.innerHTML = `
-      <div class="result-title">❌ Detention Alert: Not Eligible for SEE</div>
+      <div class="result-title">Detention Alert: Not Eligible for SEE</div>
       <p>Under VTU regulations, you must secure at least <strong>20 out of 50 (40%)</strong> in Continuous Internal Evaluation (CIE).</p>
       <p>With <strong>${cieVal} / 50</strong>, you do not meet the minimum CIE threshold and cannot appear for the Semester End Examination in this course.</p>
     `;
@@ -819,17 +1176,18 @@ function calculatePassing() {
 
   resultBox.className = "result-box pass";
   resultBox.innerHTML = `
-    <div class="result-title">✅ Eligible for SEE Exam!</div>
+    <div class="result-title">Eligible for SEE Exam!</div>
     <p>• Minimum Marks needed in SEE: <strong>${minSeeScaled} / 50</strong></p>
     <p>• Written Exam Score needed: <strong>${minSeeWritten} / 100</strong></p>
-    <p>• Total Predicted Aggregate: <strong>${cieVal + minSeeScaled} / 100 (Pass)</strong></p>
-    <small class="text-muted">Formula: SEE &ge; 18/50 AND (CIE + SEE) &ge; 40/100.</small>
+    <p>• Total Predicted Aggregate: <strong>${(cieVal + minSeeScaled).toFixed(1)} / 100 (Pass)</strong></p>
+    <small class="text-muted">Formula: SEE ≥ 18/50 AND (CIE + SEE) ≥ 40/100.</small>
   `;
 }
 
 function calculatePercentage() {
   const cgpa = parseFloat(document.getElementById('cgpaInput').value);
   const resultBox = document.getElementById('cgpaResult');
+  if (!resultBox) return;
 
   if (isNaN(cgpa) || cgpa < 0 || cgpa > 10) {
     resultBox.className = "result-box";
@@ -850,32 +1208,29 @@ function calculatePercentage() {
 
   resultBox.className = "result-box pass";
   resultBox.innerHTML = `
-    <div class="result-title">🎯 Result: ${percentage}%</div>
+    <div class="result-title">Result: ${percentage}%</div>
     <p>• Class: <strong>${classification}</strong></p>
-    <p>• Calculation: <code>(${cgpa} - 0.75) &times; 10 = ${percentage}%</code></p>
+    <p>• Calculation: <code>(${cgpa} - 0.75) × 10 = ${percentage}%</code></p>
   `;
 }
 
-<<<<<<< HEAD
-// ADMIN DASHBOARD
-=======
 // ADMIN DASHBOARD & AUTH
-let adminAuthenticated = false;
-let adminAuthToken = '';
+// Admin authentication is handled via modals - see verifyPasscodeAndProceed below
 
->>>>>>> 46ae29f (Initial commit: CampusMate UI and features)
 async function loadAdminStats() {
   try {
     const res = await fetch('/api/admin/stats');
+    if (!res.ok) return;
     const data = await res.json();
-    document.getElementById('statDocs').textContent = data.total_documents || 0;
-    document.getElementById('statChunks').textContent = data.total_vector_chunks || 0;
-<<<<<<< HEAD
-    document.getElementById('statModel').textContent = data.embedding_model || 'all-MiniLM-L6-v2';
-=======
-    document.getElementById('statModel').textContent = data.embedding_model || 'gemini-embedding-2';
->>>>>>> 46ae29f (Initial commit: CampusMate UI and features)
-    document.getElementById('statStore').textContent = data.vector_store || 'ChromaDB';
+    const statDocs = document.getElementById('statDocs');
+    const statChunks = document.getElementById('statChunks');
+    const statModel = document.getElementById('statModel');
+    const statStore = document.getElementById('statStore');
+
+    if (statDocs) statDocs.textContent = data.total_documents || 0;
+    if (statChunks) statChunks.textContent = data.total_vector_chunks || 0;
+    if (statModel) statModel.textContent = data.embedding_model || 'gemini-embedding-2';
+    if (statStore) statStore.textContent = data.vector_store || 'ChromaDB';
   } catch (err) {
     console.error("Failed to load stats", err);
   }
@@ -883,13 +1238,15 @@ async function loadAdminStats() {
 
 async function loadDocumentsList() {
   const tbody = document.getElementById('documentsTableBody');
+  if (!tbody) return;
   try {
     const res = await fetch('/api/documents');
+    if (!res.ok) return;
     const data = await res.json();
     tbody.innerHTML = '';
 
     if (!data.documents || data.documents.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="3" class="text-center text-muted">No documents uploaded yet.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: #64748b; padding: 30px;">No documents uploaded yet.</td></tr>`;
       return;
     }
 
@@ -899,18 +1256,22 @@ async function loadDocumentsList() {
         <td><strong>${escapeHtml(doc.name)}</strong></td>
         <td><span class="file-type-badge ${doc.type}">${doc.type}</span></td>
         <td>${doc.size_kb} KB</td>
+        <td>
+          <button class="btn-text admin-control" onclick="showDeleteModal('${escapeHtml(doc.name)}')" style="color: #ef4444;">Delete</button>
+        </td>
       `;
       tbody.appendChild(tr);
     });
+    enableAdminControls(adminAuthenticated);
   } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="3" class="text-center text-muted">Error loading documents.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: #64748b; padding: 30px;">Error loading documents.</td></tr>`;
   }
 }
 
-<<<<<<< HEAD
 function updateFileNameDisplay() {
   const fileInput = document.getElementById('fileInput');
   const label = document.getElementById('selectedFileName');
+  if (!fileInput || !label) return;
   if (fileInput.files.length > 0) {
     label.textContent = `Selected: ${fileInput.files[0].name} (${Math.round(fileInput.files[0].size / 1024)} KB)`;
   } else {
@@ -918,9 +1279,65 @@ function updateFileNameDisplay() {
   }
 }
 
-async function handleFileUpload(e) {
-=======
-// Admin authentication
+// Modal functions - using the proper passcode modal
+function showDeleteModal(filename) {
+  currentDeleteFilename = filename;
+  const modal = document.getElementById('deleteModalOverlay');
+  const filenameEl = document.getElementById('modalDeleteFilename');
+  if (modal && filenameEl) {
+    modal.classList.add('show');
+    modal.style.display = 'block';
+    filenameEl.textContent = filename;
+  }
+}
+
+function closeModal(modalId) {
+  const modal = document.getElementById(modalId);
+  if (modal) {
+    modal.classList.remove('show');
+    setTimeout(() => {
+      modal.style.display = 'none';
+    }, 300);
+  }
+}
+
+// Verify passcode and proceed - uses the proper modal
+async function verifyPasscodeAndProceed() {
+  const passcode = document.getElementById('passcodeInput').value;
+  if (!passcode) {
+    alert("Please enter the admin passcode.");
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/authenticate-admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ admin_password: passcode })
+    });
+    const data = await res.json();
+
+    if (data.status === "authorized") {
+      adminAuthenticated = true;
+      adminAuthToken = passcode;
+      closeModal('passcodeModal');
+      alert("Admin authentication successful!");
+      loadAdminStats();
+      loadDocumentsList();
+      enableAdminControls(true);
+    } else {
+      alert("Admin authentication failed: " + (data.detail || "Invalid password"));
+      // Reset the modal
+      document.getElementById('passcodeInput').value = '';
+    }
+  } catch (err) {
+    console.error("Admin login error:", err);
+    alert("Admin login error. Please try again.");
+    document.getElementById('passcodeInput').value = '';
+  }
+}
+
+// Admin authentication - main function
 async function adminLogin(password) {
   try {
     const res = await fetch('/api/authenticate-admin', {
@@ -936,7 +1353,6 @@ async function adminLogin(password) {
       alert("Admin authentication successful!");
       loadAdminStats();
       loadDocumentsList();
-      // Enable admin controls
       enableAdminControls(true);
       return true;
     } else {
@@ -956,83 +1372,72 @@ function enableAdminControls(enabled) {
     if (enabled) {
       ctrl.disabled = false;
       ctrl.style.opacity = '1';
+      ctrl.style.cursor = 'pointer';
     } else {
       ctrl.disabled = true;
       ctrl.style.opacity = '0.5';
+      ctrl.style.cursor = 'not-allowed';
     }
   });
+
+  // Also enable/disable upload button
+  const uploadBtn = document.getElementById('uploadBtn');
+  if (uploadBtn) {
+    if (enabled) {
+      uploadBtn.disabled = false;
+      uploadBtn.style.opacity = '1';
+      uploadBtn.style.cursor = 'pointer';
+    } else {
+      uploadBtn.disabled = true;
+      uploadBtn.style.opacity = '0.5';
+      uploadBtn.style.cursor = 'not-allowed';
+    }
+  }
 }
 
-// Check admin auth status on page load
-document.addEventListener('DOMContentLoaded', () => {
-  // Check if we have an auth token (might be from session or URL param)
-  const urlParams = new URLSearchParams(window.location.search);
-  const savedToken = urlParams.get('admin_token');
-  if (savedToken) {
-    adminAuthenticated = true;
-    adminAuthToken = savedToken;
-    enableAdminControls(true);
-  }
-  renderChips('all');
-  renderLocations();
-  populateGmapsDestinations();
-  loadAdminStats();
-  loadDocumentsList();
-});
-
-// Override handleFileUpload to include admin auth
-const originalHandleFileUpload = window.handleFileUpload;
-window.handleFileUpload = async function(e) {
->>>>>>> 46ae29f (Initial commit: CampusMate UI and features)
-  e.preventDefault();
+async function handleFileUpload(e) {
+  if (e) e.preventDefault();
   const fileInput = document.getElementById('fileInput');
-  if (fileInput.files.length === 0) {
+  if (!fileInput || fileInput.files.length === 0) {
     alert("Please select a file to upload (.pdf, .md, .txt)");
     return;
   }
 
-<<<<<<< HEAD
-=======
-  // If not admin authenticated, require login
+  // If not admin authenticated, require login via modal
   if (!adminAuthenticated) {
-    const password = prompt("Enter admin passcode to upload documents:");
-    if (!password) {
-      alert("Upload cancelled. Admin authentication required.");
-      return;
+    // Show the passcode modal instead of using prompt()
+    const modal = document.getElementById('passcodeModal');
+    if (modal) {
+      modal.classList.add('show');
+      modal.style.display = 'block';
     }
-    const loggedIn = await adminLogin(password);
-    if (!loggedIn) {
-      return; // login failed, don't proceed
-    }
+
+    // Wait for user to authenticate
+    return; // Don't proceed until user authenticates via modal
   }
 
->>>>>>> 46ae29f (Initial commit: CampusMate UI and features)
   const formData = new FormData();
   formData.append('file', fileInput.files[0]);
 
   const uploadBtn = document.getElementById('uploadBtn');
-  const originalText = uploadBtn.textContent;
-  uploadBtn.disabled = true;
-  uploadBtn.textContent = "Uploading & Indexing...";
+  const originalText = uploadBtn ? uploadBtn.textContent : "Upload";
+  if (uploadBtn) {
+    uploadBtn.disabled = true;
+    uploadBtn.textContent = "Uploading & Indexing...";
+  }
 
   try {
-<<<<<<< HEAD
-    const res = await fetch('/api/admin/upload', {
+    const res = await fetch('/api/upload-with-auth', {
       method: 'POST',
       body: formData
-=======
-    const res = await fetch('/api/admin/upload-with-auth', {
-      method: 'POST',
-      body: formData,
-      headers: adminAuthToken ? { 'X-Admin-Token': adminAuthToken } : {}
->>>>>>> 46ae29f (Initial commit: CampusMate UI and features)
     });
     const result = await res.json();
 
     if (res.ok) {
       alert("Document uploaded and knowledge base updated successfully!");
       fileInput.value = '';
-      document.getElementById('selectedFileName').textContent = '';
+      const fileNameLabel = document.getElementById('selectedFileName');
+      if (fileNameLabel) fileNameLabel.textContent = '';
       loadAdminStats();
       loadDocumentsList();
     } else {
@@ -1041,135 +1446,43 @@ window.handleFileUpload = async function(e) {
   } catch (err) {
     alert("Upload error: " + err.message);
   } finally {
-    uploadBtn.disabled = false;
-    uploadBtn.textContent = originalText;
+    if (uploadBtn) {
+      uploadBtn.disabled = false;
+      uploadBtn.textContent = originalText;
+    }
   }
-<<<<<<< HEAD
 }
 
+// Admin: Rebuild index (requires auth via modal)
 async function rebuildIndex() {
-=======
-};
-
-// Admin: Replace document
-async function handleAdminReplace(e) {
-  e.preventDefault();
-  const fileInput = document.getElementById('fileInput');
-  if (fileInput.files.length === 0) {
-    alert("Please select a file to replace (.pdf, .md, .txt)");
+  if (!adminAuthenticated) {
+    // Show the passcode modal instead of using prompt()
+    const modal = document.getElementById('passcodeModal');
+    if (modal) {
+      modal.classList.add('show');
+      modal.style.display = 'block';
+    }
+    alert("Re-index cancelled. Admin authentication required.");
     return;
   }
 
-  if (!adminAuthenticated) {
-    const password = prompt("Enter admin passcode to replace document:");
-    if (!password) {
-      alert("Replace cancelled. Admin authentication required.");
-      return;
-    }
-    const loggedIn = await adminLogin(password);
-    if (!loggedIn) {
-      return;
-    }
-  }
-
-  const formData = new FormData();
-  formData.append('file', fileInput.files[0]);
-
-  const replaceBtn = document.getElementById('replaceBtn');
-  const originalText = replaceBtn ? replaceBtn.textContent : 'Replace';
-  replaceBtn.disabled = true;
-  replaceBtn.textContent = "Replacing...";
-
-  try {
-    const res = await fetch('/api/admin/replace-with-auth', {
-      method: 'POST',
-      body: formData,
-      headers: adminAuthToken ? { 'X-Admin-Token': adminAuthToken } : {}
-    });
-    const result = await res.json();
-
-    if (res.ok) {
-      alert("Document replaced and knowledge base updated successfully!");
-      fileInput.value = '';
-      document.getElementById('selectedFileName').textContent = '';
-      loadAdminStats();
-      loadDocumentsList();
-    } else {
-      alert("Replace failed: " + (result.detail || "Server error"));
-    }
-  } catch (err) {
-    alert("Replace error: " + err.message);
-  } finally {
-    replaceBtn.disabled = false;
-    replaceBtn.textContent = originalText;
-  }
-}
-
-// Admin: Delete document
-async function handleAdminDelete(filename) {
-  if (!adminAuthenticated) {
-    const password = prompt("Enter admin passcode to delete document:");
-    if (!password) {
-      alert("Delete cancelled. Admin authentication required.");
-      return;
-    }
-    const loggedIn = await adminLogin(password);
-    if (!loggedIn) {
-      return;
-    }
-  }
-
-  if (!confirm(`Are you sure you want to delete "${filename}"? This will remove it from the knowledge base and ChromaDB.`)) {
-    return;
-  }
-
-  try {
-    const res = await fetch('/api/admin/delete', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Admin-Token': adminAuthToken
-      },
-      body: JSON.stringify({ filename: filename })
-    });
-    const result = await res.json();
-
-    if (res.ok) {
-      alert(result.message || "Document deleted successfully!");
-      loadAdminStats();
-      loadDocumentsList();
-    } else {
-      alert("Delete failed: " + (result.detail || "Server error"));
-    }
-  } catch (err) {
-    alert("Delete error: " + err.message);
-  }
-}
-
-// Admin: Rebuild index (requires auth)
-async function rebuildIndex() {
-  if (!adminAuthenticated) {
-    const password = prompt("Enter admin passcode to re-index:");
-    if (!password) {
-      alert("Re-index cancelled. Admin authentication required.");
-      return;
-    }
-    const loggedIn = await adminLogin(password);
-    if (!loggedIn) {
-      return;
-    }
-  }
-
->>>>>>> 46ae29f (Initial commit: CampusMate UI and features)
   const btn = document.getElementById('rebuildBtn');
+  if (!btn) return;
   const originalHtml = btn.innerHTML;
   btn.disabled = true;
-  btn.textContent = "Re-indexing Vectors...";
+  btn.innerHTML = '<span style="animation: spin 1s linear infinite;">🔄</span> Re-indexing...';
 
   try {
-    const res = await fetch('/api/admin/rebuild-index', { method: 'POST' });
+    const res = await fetch('/api/rebuild-index', {
+      method: 'POST',
+      headers: adminAuthToken ? { 'X-Admin-Token': adminAuthToken } : {}
+    });
     const data = await res.json();
-    alert(`Re-indexing completed! Processed ${data.total_files} files and created ${data.total_chunks} vector chunks.`);
+    if (res.ok) {
+      alert(`Re-indexing completed! Processed ${data.total_files} files and created ${data.total_chunks} vector chunks.`);
+    } else {
+      alert("Re-indexing failed: " + (data.detail || "Server error"));
+    }
     loadAdminStats();
     loadDocumentsList();
   } catch (err) {
@@ -1180,48 +1493,7 @@ async function rebuildIndex() {
   }
 }
 
-async function openGoogleMapsDirections() {
-  const origin = document.getElementById('gmapsOrigin').value.trim();
-  const mode = document.getElementById('gmapsMode').value;
-  const destination = document.getElementById('gmapsDestination').value;
-  const resultBox = document.getElementById('gmapsResult');
-  resultBox.textContent = 'Building directions link...';
-  try {
-    const params = new URLSearchParams({ origin, destination, mode });
-    const res = await fetch('/api/directions?' + params.toString());
-    const data = await res.json();
-    if (data.maps_url) {
-      resultBox.innerHTML = `Distance/Time: ${data.distance || '-'} / ${data.duration || '-'}<br><a href="${data.maps_url}" target="_blank" rel="noopener">Open turn-by-turn directions in Google Maps ↗</a>`;
-      window.open(data.maps_url, '_blank', 'noopener');
-    } else {
-      resultBox.textContent = 'Could not build directions link.';
-    }
-  } catch (err) {
-    resultBox.textContent = 'Error: ' + err.message;
-  }
-}
-
-function useMyLocation() {
-  const input = document.getElementById('gmapsOrigin');
-  const resultBox = document.getElementById('gmapsResult');
-  if (!navigator.geolocation) {
-    resultBox.textContent = 'Geolocation is not supported by your browser.';
-    return;
-  }
-  resultBox.textContent = 'Getting your location...';
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      input.value = `${pos.coords.latitude},${pos.coords.longitude}`;
-      resultBox.textContent = 'Location captured. Click "Open in Google Maps".';
-    },
-    (err) => {
-      resultBox.textContent = 'Could not get location: ' + err.message;
-    },
-    { enableHighAccuracy: true, timeout: 10000 }
-  );
-}
-
-
+// Autocomplete for locations in directions tab
 function populateGmapsDestinations() {
   const select = document.getElementById('gmapsDestination');
   if (!select || typeof CAMPUS_LOCATIONS === 'undefined') return;
@@ -1234,9 +1506,196 @@ function populateGmapsDestinations() {
   });
 }
 
+// Initialize SVG campus map click handlers
+function initCampusMap() {
+  const svg = document.getElementById('campusSvg');
+  if (!svg) return;
+
+  // Add click handler for all clickable elements in the SVG
+  svg.addEventListener('click', function(e) {
+    const target = e.target;
+    const clickable = target.closest('rect, ellipse, circle, text');
+
+    if (!clickable) return;
+
+    const tooltip = document.getElementById('tooltip');
+    if (!tooltip) return;
+
+    // Hide tooltip by default
+    tooltip.style.display = 'none';
+
+    // Determine which building was clicked based on text content
+    const textElement = clickable;
+    const rect = textElement.getBoundingClientRect();
+    const svgRect = svg.getBoundingClientRect();
+    const clickX = e.clientX - svgRect.left;
+    const clickY = e.clientY - svgRect.top;
+
+    // Find the closest matching building based on position
+    let buildingName = null;
+    let directionsText = '';
+
+    // Check if click is within a known building area
+    const buildings = [
+      { x: 100, y: 80, w: 120, h: 100, name: "Administrative Block", question: "Where is the Administrative Block and HOD cabin?" },
+      { x: 280, y: 80, w: 120, h: 100, name: "Academic Block 1", question: "Where is the CSE Department and Programming Lab?" },
+      { x: 460, y: 80, w: 120, h: 100, name: "Academic Block 2", question: "Where is the Civil Engineering Department?" },
+      { cx: 620, cy: 250, r: 80, name: "Library", question: "Where is the Central Library and Book Bank?" },
+      { x: 280, y: 280, w: 120, h: 80, name: "Canteen", question: "Where is the College Canteen and Cafeteria?" },
+      { x: 100, y: 300, w: 120, h: 80, name: "Boys Hostel", question: "Where is the Boys Hostel?" },
+      { x: 580, y: 300, w: 120, h: 80, name: "Girls Hostel", question: "Where is the Girls Hostel?" },
+      { x: 50, y: 400, r: 15, name: "Main Gate", question: "How do I reach the Main Gate from the campus?" }
+    ];
+
+    // Determine which building was clicked based on position
+    let found = false;
+    for (const building of buildings) {
+      if (building.name && textElement.textContent.trim() === building.name) {
+        buildingName = building.name;
+        directionsText = building.question;
+        found = true;
+        break;
+      }
+      // Check rectangular areas
+      if (building.x !== undefined && building.y !== undefined && !building.cx) {
+        if (clickX >= building.x && clickX <= building.x + building.w &&
+            clickY >= building.y && clickY <= building.y + building.h) {
+          buildingName = building.name;
+          directionsText = building.question;
+          found = true;
+          break;
+        }
+      }
+      // Check elliptical/circular areas
+      if (building.cx !== undefined && building.cy !== undefined && !building.w) {
+        const dx = clickX - building.cx;
+        const dy = clickY - building.cy;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist <= (building.r || 25)) {
+          buildingName = building.name;
+          directionsText = building.question;
+          found = true;
+          break;
+        }
+      }
+    }
+
+    if (found && directionsText) {
+      // Show tooltip at click position
+      tooltip.style.left = (clickX + 20) + 'px';
+      tooltip.style.top = (clickY + 20) + 'px';
+      tooltip.style.display = 'block';
+
+      const titleEl = tooltip.querySelector('.tooltip-title');
+      const textEl = tooltip.querySelector('.tooltip-text');
+      if (titleEl && textEl) {
+        titleEl.textContent = buildingName;
+        textEl.textContent = directionsText;
+      }
+    }
+  });
+}
+
+// Highlight building on hover
+function initCampusMapHover() {
+  const svg = document.getElementById('campusSvg');
+  if (!svg) return;
+
+  // Find all rect, ellipse, circle elements
+  const elements = svg.querySelectorAll('rect, ellipse, circle');
+
+  elements.forEach(el => {
+    el.addEventListener('mouseover', function() {
+      // Add hover highlight
+      el.style.transition = 'opacity 0.2s';
+      if (el.getAttribute('fill') === '#0f172a') {
+        el.style.opacity = '0.8';
+      }
+    });
+
+    el.addEventListener('mouseout', function() {
+      el.style.opacity = '';
+    });
+  });
+}
 
 function escapeHtml(text) {
+  if (!text) return '';
   const div = document.createElement('div');
   div.textContent = text;
   return div.innerHTML;
+}
+
+// Helper: focus chat input
+function focusChatInput() {
+  const input = document.getElementById('userInput');
+  if (input) {
+    input.focus();
+    input.select();
+  }
+}
+
+// Handle passcode modal eye toggle
+function togglePasswordVisibility() {
+  const input = document.getElementById('passcodeInput');
+  const eyeIcon = document.getElementById('eyeIcon');
+  if (!input || !eyeIcon) return;
+
+  const type = input.getAttribute('type') === 'password' ? 'text' : 'password';
+  input.setAttribute('type', type);
+
+  // Toggle eye icon
+  if (type === 'password') {
+    eyeIcon.innerHTML = '<svg id="eyeIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+  } else {
+    eyeIcon.innerHTML = '<svg id="eyeIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><line x1="1" y1="12" x2="23" y2="12"/><line x1="1" y1="8" x2="23" y2="8"/><line x1="1" y1="16" x2="23" y2="16"/></svg>';
+  }
+}
+
+// Handle delete confirmation
+async function confirmDelete() {
+  if (!adminAuthenticated) {
+    // Show passcode modal instead of prompt
+    closeModal('deleteModalOverlay');
+    // Switch to passcode modal approach
+    const passcode = prompt("Enter admin passcode to delete document:");
+    if (!passcode) {
+      closeModal('deleteModalOverlay');
+      return;
+    }
+    const loggedIn = await verifyPasscodeAndProceed();
+    if (!loggedIn) {
+      closeModal('deleteModalOverlay');
+      return;
+    }
+  }
+
+  const filename = currentDeleteFilename;
+  if (!filename) {
+    closeModal('deleteModalOverlay');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/delete', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ admin_password: adminAuthToken, filename: filename })
+    });
+    const result = await res.json();
+
+    if (res.ok) {
+      alert(result.message || "Document deleted successfully!");
+      loadAdminStats();
+      loadDocumentsList();
+    } else {
+      alert("Delete failed: " + (result.detail || "Server error"));
+    }
+  } catch (err) {
+    alert("Delete error: " + err.message);
+  } finally {
+    closeModal('deleteModalOverlay');
+  }
 }

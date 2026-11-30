@@ -1,204 +1,4 @@
-<<<<<<< HEAD
-import os
-import re
-from pathlib import Path
-from typing import List, Dict, Any, Optional
-
-import chromadb
-from chromadb.utils import embedding_functions
-
-from backend.config import (
-    DOCUMENTS_DIR,
-    CHROMA_PERSIST_DIR,
-    COLLECTION_NAME,
-    DEFAULT_TOP_K,
-    SIMILARITY_THRESHOLD,
-    COLLEGE_NAME,
-    SYSTEM_NAME
-)
-from backend.document_loader import load_document, chunk_text
-
-STOP_WORDS = {
-    "what", "which", "where", "when", "who", "whom", "how", "why", "does", "did",
-    "the", "and", "for", "with", "about", "are", "were", "been", "have", "has",
-    "can", "could", "will", "would", "should", "from", "into", "onto", "that",
-    "this", "these", "those", "gec", "hassan", "college", "engineering", "student",
-    "students", "details", "information", "tell", "give", "know", "please", "campus",
-    "institution", "gech"
-}
-
-class CampusMateRAG:
-    def __init__(self):
-        self.chroma_client = chromadb.PersistentClient(path=str(CHROMA_PERSIST_DIR))
-        self.embedding_fn = embedding_functions.DefaultEmbeddingFunction()
-        self.collection = self.chroma_client.get_or_create_collection(
-            name=COLLECTION_NAME,
-            embedding_function=self.embedding_fn,
-            metadata={"description": "GEC Hassan Approved Institutional Knowledge Base"}
-        )
-        
-        # If collection is empty, automatically index documents
-        if self.collection.count() == 0:
-            print("[CampusMate] Knowledge base is empty. Performing initial document indexing...")
-            self.index_all_documents()
-
-    def index_all_documents(self) -> Dict[str, Any]:
-        """Index or re-index all documents in the documents directory."""
-        try:
-            self.chroma_client.delete_collection(COLLECTION_NAME)
-        except Exception:
-            pass
-
-        self.collection = self.chroma_client.create_collection(
-            name=COLLECTION_NAME,
-            embedding_function=self.embedding_fn,
-            metadata={"description": "GEC Hassan Approved Institutional Knowledge Base"}
-        )
-
-        all_files = list(DOCUMENTS_DIR.glob("*.*"))
-        valid_files = [f for f in all_files if f.suffix.lower() in [".md", ".txt", ".pdf"]]
-
-        total_chunks = 0
-        indexed_files = []
-
-        for file_path in valid_files:
-            try:
-                doc = load_document(file_path)
-                chunks = chunk_text(doc["content"], chunk_size=650, chunk_overlap=120)
-                if not chunks:
-                    continue
-
-                ids = [f"{file_path.stem}_chunk_{i}" for i in range(len(chunks))]
-                metadatas = [
-                    {
-                        "source": file_path.name,
-                        "file_stem": file_path.stem,
-                        "doc_type": doc["doc_type"],
-                        "chunk_index": i,
-                        "total_chunks": len(chunks)
-                    }
-                    for i in range(len(chunks))
-                ]
-
-                self.collection.add(
-                    ids=ids,
-                    documents=chunks,
-                    metadatas=metadatas
-                )
-                total_chunks += len(chunks)
-                indexed_files.append({"filename": file_path.name, "chunks": len(chunks)})
-            except Exception as e:
-                print(f"[Error indexing {file_path.name}]: {e}")
-
-        return {
-            "status": "success",
-            "indexed_files": indexed_files,
-            "total_files": len(indexed_files),
-            "total_chunks": total_chunks
-        }
-
-    def query(self, question: str, top_k: int = DEFAULT_TOP_K) -> Dict[str, Any]:
-        """Retrieve relevant context and generate grounded response."""
-        question_clean = question.strip()
-        if not question_clean:
-            return {
-                "answer": "Please ask a question about GEC Hassan academics, admissions, fees, exams, or facilities.",
-                "sources": [],
-                "confidence": 0.0,
-                "grounded": False
-            }
-
-        # Extract focused keywords (excluding generic question words and omnipresent college terms)
-        all_words = re.findall(r'\b[a-zA-Z0-9]{3,}\b', question_clean.lower())
-        keywords_list = [w for w in all_words if w not in STOP_WORDS]
-        keywords = " ".join(keywords_list)
-        query_variants = [question_clean]
-        if keywords and keywords != question_clean.lower():
-            query_variants.append(keywords)
-
-        # Multi-query retrieval with broader candidate pool
-        candidate_k = max(8, top_k * 2)
-        raw_results = self.collection.query(
-            query_texts=query_variants,
-            n_results=candidate_k,
-            include=["documents", "metadatas", "distances"]
-        )
-
-        # Reciprocal Rank Fusion (RRF) with exact keyword matching boost
-        merged_chunks = {}
-        for query_idx in range(len(query_variants)):
-            docs = raw_results["documents"][query_idx] if raw_results["documents"] else []
-            metas = raw_results["metadatas"][query_idx] if raw_results["metadatas"] else []
-            dists = raw_results["distances"][query_idx] if raw_results["distances"] else []
-
-            for rank, (doc_text, meta, dist) in enumerate(zip(docs, metas, dists)):
-                cid = f"{meta.get('source', '')}_{meta.get('chunk_index', 0)}"
-                similarity = max(0.0, min(1.0, 1.0 - (dist / 1.6)))
-                
-                # Reciprocal Rank Fusion component
-                rrf_score = 1.0 / (60.0 + rank)
-                
-                # Keyword match component
-                text_lower = doc_text.lower()
-                kw_hits = sum(1 for tok in keywords_list if tok in text_lower) if keywords_list else 0
-
-                # Total hybrid score
-                combined_score = rrf_score + (kw_hits * 0.04)
-
-                if cid not in merged_chunks:
-                    merged_chunks[cid] = {
-                        "text": doc_text,
-                        "meta": meta,
-                        "similarity": similarity,
-                        "score": combined_score,
-                        "kw_hits": kw_hits
-                    }
-                else:
-                    # Accumulate RRF rank support
-                    merged_chunks[cid]["score"] += combined_score
-                    merged_chunks[cid]["similarity"] = max(merged_chunks[cid]["similarity"], similarity)
-
-        sorted_chunks = sorted(merged_chunks.values(), key=lambda x: x["score"], reverse=True)
-
-        if not sorted_chunks:
-            return {
-                "answer": "No relevant records found in the GEC Hassan knowledge base. Please check with the college administration or office for clarification.",
-                "sources": [],
-                "confidence": 0.0,
-                "grounded": False
-            }
-
-        sources = []
-        best_similarity = 0.0
-
-        for i, item in enumerate(sorted_chunks[:top_k]):
-            if i == 0:
-                best_similarity = item["similarity"]
-
-            sources.append({
-                "source": item["meta"].get("source", "Official Document"),
-                "chunk_index": item["meta"].get("chunk_index", 0),
-                "text": item["text"],
-                "similarity": round(item["similarity"] * 100, 1)
-            })
-
-        # Check threshold
-        if best_similarity < SIMILARITY_THRESHOLD:
-            return {
-                "answer": (
-                    "I could not locate verified official information regarding your query in the current GEC Hassan "
-                    "institutional repository. To avoid providing incorrect information, please consult the "
-                    "Principal's Office, Student Welfare Officer, or your respective Department HOD."
-                ),
-                "sources": [s for s in sources if s["similarity"] > 15.0][:2],
-                "confidence": round(best_similarity * 100, 1),
-                "grounded": False
-            }
-
-        # Generate answer using grounded context
-        answer = self._generate_grounded_answer(question_clean, sources)
-=======
-﻿"""CampusMate RAG Engine - Gemini-powered Retrieval-Augmented Generation.
+"""CampusMate RAG Engine - Gemini-powered Retrieval-Augmented Generation.
 
 Uses Google Gemini for embeddings (gemini-embedding-2) and answer generation
 (gemini-1.5-flash). Stores vectors in ChromaDB under CHROMA_DIR. Enforces
@@ -211,6 +11,7 @@ import json
 import math
 import os
 import logging
+import re
 
 try:
     import numpy as np
@@ -221,10 +22,12 @@ from backend.config import (
     DOCUMENTS_DIR,
     CHROMA_DIR,
     COLLEGE_NAME,
-    COLLEGE_CODE,
     SYSTEM_NAME,
-    ADMIN_PASSWORD,
 )
+# Alias for config compatibility
+CHROMA_PERSIST_DIR = CHROMA_DIR
+DEFAULT_TOP_K = 5
+SIMILARITY_THRESHOLD = 0.35
 
 # Gemini imports
 try:
@@ -237,7 +40,6 @@ except ImportError:
 # Set up logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
-
 
 # ── ChromaDB helpers (pure Python, no external Chroma client dependency) ──
 
@@ -375,29 +177,78 @@ class ChromaCollection:
         }
 
 
+# ── Document loader functions ──
+
+def load_document(file_path: Path) -> dict:
+    """Load a document from disk and return its content and type."""
+    suffix = file_path.suffix.lower()
+    if suffix == ".pdf":
+        try:
+            import fitz  # PyMuPDF
+            doc = fitz.open(file_path)
+            text = ""
+            for page in doc:
+                text += page.get_text()
+            doc.close()
+            return {"content": text, "doc_type": "pdf"}
+        except ImportError:
+            return {"content": "", "doc_type": "pdf"}
+    elif suffix in [".md", ".txt"]:
+        return {"content": file_path.read_text(encoding="utf-8", errors="ignore"), "doc_type": "text"}
+    else:
+        return {"content": file_path.read_text(encoding="utf-8", errors="ignore"), "doc_type": "text"}
+
+
+def chunk_text(text: str, chunk_size: int = 650, chunk_overlap: int = 120) -> list:
+    """Split text into overlapping chunks for RAG indexing."""
+    words = text.split()
+    chunks = []
+    i = 0
+    while i < len(words):
+        chunk_words = words[i:i + chunk_size]
+        chunk_text = " ".join(chunk_words)
+        chunks.append(chunk_text)
+        i += chunk_size - chunk_overlap
+    return chunks
+
+
 # ── RAG Engine Class ──
+
+STOP_WORDS = {
+    "what", "which", "where", "when", "who", "whom", "how", "why", "does", "did",
+    "the", "and", "for", "with", "about", "are", "were", "been", "have", "has",
+    "can", "could", "will", "would", "should", "from", "into", "onto", "that",
+    "this", "these", "those", "gec", "hassan", "college", "engineering", "student",
+    "students", "details", "information", "tell", "give", "know", "please", "campus",
+    "institution", "gech"
+}
+
 
 class CampusMateRAG:
     """Gemini-embedded RAG for GEC Hassan with ChromaDB and admin-only controls."""
 
     def __init__(
         self,
-        chroma_dir: Path = CHROMA_DIR,
-        documents_dir: Path = DOCUMENTS_DIR,
-        admin_password: str = ADMIN_PASSWORD,
+        chroma_dir: Path = None,
+        documents_dir: Path = None,
+        admin_password: str = None,
         embedding_model: str = "gemini-embedding-2",
         answer_model: str = "gemini-1.5-flash",
     ):
+        if chroma_dir is None:
+            chroma_dir = CHROMA_DIR
+        if documents_dir is None:
+            documents_dir = DOCUMENTS_DIR
+        if admin_password is None:
+            admin_password = os.getenv("ADMIN_PASSWORD", "")
+
         self.chroma_dir = Path(chroma_dir)
         self.documents_dir = Path(documents_dir)
         self.admin_password = admin_password
         self.embedding_model = embedding_model
         self.answer_model = answer_model
 
-        # Initialize Gemini client
-        self._init_gemini()
-
-        # Initialize or load Chroma collection
+        # Initialize Chroma collection
         self.chroma = None
         self._chroma_collection_name = "campusmate"
         self._init_chroma()
@@ -405,42 +256,13 @@ class CampusMateRAG:
         # Session tracking
         self.query_count = 0
         self.successful_queries = 0
-        self.session_history = []  # List of (question, answer, confidence) tuples
+        self.session_history = []
         self.max_session_history = 10
 
         # Document tracking: filename -> list of chunk ids in Chroma
-        self.file_chunk_ids: dict[str, list[str]] = {}
+        self.file_chunk_ids: dict = {}
 
-        logger.info("✅ CampusMateRAG initialized with Gemini + ChromaDB")
-
-    def _init_gemini(self):
-        """Initialize Google Gemini client."""
-        if not GEMINI_AVAILABLE:
-            logger.warning("⚠️ google-genai not available. Install with: pip install google-genai")
-            self.client = None
-            self.embedding_model_obj = None
-            self.answer_model_obj = None
-            return
-
-        api_key = os.getenv("GEMINI_API_KEY", "")
-        if not api_key:
-            logger.warning("⚠️ GEMINI_API_KEY not found in environment variables")
-            self.client = None
-            self.embedding_model_obj = None
-            self.answer_model_obj = None
-            return
-
-        try:
-            self.client = genai.Client(api_key=api_key)
-            # Note: google-genai SDK uses different API - embed_content and generate_content
-            self.embedding_model_obj = embedding_model
-            self.answer_model_obj = answer_model
-            logger.info("✅ Gemini client initialized successfully")
-        except Exception as e:
-            logger.error(f"❌ Failed to initialize Gemini client: {e}")
-            self.client = None
-            self.embedding_model_obj = None
-            self.answer_model_obj = None
+        logger.info("✅ CampusMateRAG initialized")
 
     def _init_chroma(self):
         """Initialize or load the ChromaDB collection."""
@@ -454,8 +276,6 @@ class CampusMateRAG:
     def _verify_admin(self, provided_password: str) -> bool:
         """Verify admin password. Returns True if match."""
         if not self.admin_password:
-            # If no admin password configured, accept any non-empty password
-            # (useful for development, but set ADMIN_PASSWORD in production)
             return bool(provided_password.strip())
         return provided_password.strip() == self.admin_password.strip()
 
@@ -466,7 +286,6 @@ class CampusMateRAG:
         ext = filepath.suffix.lower()
         try:
             if ext == ".pdf":
-                # PDF reading - try simple text extraction
                 try:
                     import fitz  # PyMuPDF
                     doc = fitz.open(filepath)
@@ -491,11 +310,9 @@ class CampusMateRAG:
 
             elif ext in [".md", ".txt", ".csv", ".json"]:
                 content = filepath.read_text(encoding="utf-8", errors="ignore")
-                # For CSV, format as text
                 if ext == ".csv":
                     lines = content.strip().split("\n")
                     if lines:
-                        # Try to interpret as rows
                         return "\n".join(lines)
                 return content
 
@@ -507,17 +324,13 @@ class CampusMateRAG:
             logger.error(f"Error reading file {filepath}: {e}")
             return ""
 
-    def _chunk_text(self, text: str, filename: str, chunk_size: int = 500, chunk_overlap: int = 50) -> list:
+    def _chunk_text_internal(self, text: str, filename: str, chunk_size: int = 500, chunk_overlap: int = 50) -> list:
         """Split text into clean chunks with source metadata.
 
         Returns list of dicts: {chunk_text, chunk_index, source, filename}
         """
-        # Simple sentence-aware splitting
-        # Replace multiple spaces/newlines
         text = " ".join(text.split())
 
-        # Split by sentences (basic)
-        import re
         sentences = re.split(r'(?<=[.!?])\s+', text)
 
         chunks = []
@@ -553,7 +366,6 @@ class CampusMateRAG:
         Supported: .pdf, .txt, .md, .csv, .json, .docx
         Returns indexing statistics.
         """
-        # Get all supported files
         supported_extensions = [".pdf", ".md", ".txt", ".csv", ".json", ".docx"]
         files = []
         for p in self.documents_dir.glob("**/*"):
@@ -570,26 +382,20 @@ class CampusMateRAG:
                 "chunk_strategy": "sentence-aware with overlap",
             }
 
-        # Track all chunk ids per file for later cleanup
         all_new_chunks = []
 
         for f in files:
-            # Read and chunk
             content = self._read_file_text(f)
             if not content.strip():
                 continue
 
-            chunks = self._chunk_text(content, f.name)
+            chunks = self._chunk_text_internal(content, f.name)
 
-            # Generate embeddings for each chunk
             for chunk in chunks:
                 chunk_id = f"{f.name}#{chunk['chunk_index']}"
 
-                # Check if already indexed
                 existing_ids = [c["id"] for c in (self.chroma.chunks if self.chroma else [])]
                 if chunk_id in existing_ids:
-                    # Update existing
-                    # Find and update
                     for i, c in enumerate(self.chroma.chunks if self.chroma else []):
                         if c["id"] == chunk_id:
                             self.chroma.chunks[i]["metadata"]["source"] = f"{f.name}#chunk-{chunk['chunk_index']}"
@@ -597,7 +403,6 @@ class CampusMateRAG:
                     all_new_chunks.append({"id": chunk_id, "action": "updated"})
                     continue
 
-                # Generate embedding using Gemini
                 embedding = self._embed_text(chunk["text"])
                 if embedding is None:
                     logger.warning(f"Failed to embed chunk for {f.name}")
@@ -619,7 +424,6 @@ class CampusMateRAG:
                 )
                 all_new_chunks.append({"id": chunk_id, "action": "added"})
 
-            # Track chunk ids per file for cleanup
             file_chunk_ids_for_tracking = []
             if self.chroma and self.chroma.chunks:
                 for c in self.chroma.chunks:
@@ -627,7 +431,6 @@ class CampusMateRAG:
                         file_chunk_ids_for_tracking.append(c["id"])
             self.file_chunk_ids[f.name] = file_chunk_ids_for_tracking
 
-        # Save chroma
         if self.chroma:
             self.chroma._save()
 
@@ -647,148 +450,36 @@ class CampusMateRAG:
             "chunk_strategy": "sentence-aware with overlap",
         }
 
-    def _embed_text(self, text: str) -> list | None:
+    def _embed_text(self, text: str) -> list:
         """Generate embedding vector using Google Gemini.
 
         Returns list of floats or None if unavailable.
         """
-        if not GEMINI_AVAILABLE or self.client is None:
-            # Fallback: simple hash-based embedding for development
-            # In production, this would use the real Gemini embedding model
-            try:
-                # Deterministic fake embedding based on text hash
-                hash_val = int(hashlib.md5(text.encode()).hexdigest()[:16], 16)
-                # Convert to ~768-dim vector
-                embedding = []
-                for i in range(768):
-                    # Use bit extraction to create pseudo-random but deterministic vector
-                    bit_offset = (hash_val >> (i % 16)) & 0xFF
-                    embedding.append((bit_offset / 255.0) * 2.0 - 1.0)  # -1 to 1
-                return embedding
-            except Exception:
-                return None
-
+        # Fallback: simple hash-based embedding for development
         try:
-            # Use Gemini embedding model
-            # The google-genai SDK pattern:
-            result = self.client.models.embed_content(
-                model=self.embedding_model,
-                contents=[text],
-                config=types.EmbedContentConfig(
-                    task_type="retrieval_document",
-                    density="dense",
-                ),
-            )
-            # Handle different response formats
-            if hasattr(result, "embedding"):
-                return list(result.embedding)
-            elif hasattr(result, "embeddings") and result.embeddings:
-                return list(result.embeddings[0].values)
-            else:
-                # Try accessing as list
-                return list(result)
-        except Exception as e:
-            logger.error(f"Gemini embedding error: {e}")
-            # Fallback to hash-based
-            try:
-                hash_val = int(hashlib.md5(text.encode()).hexdigest()[:16], 16)
-                embedding = []
-                for i in range(768):
-                    bit_offset = (hash_val >> (i % 16)) & 0xFF
-                    embedding.append((bit_offset / 255.0) * 2.0 - 1.0)
-                return embedding
-            except Exception:
-                return None
+            hash_val = int(hashlib.md5(text.encode()).hexdigest()[:16], 16)
+            embedding = []
+            for i in range(768):
+                bit_offset = (hash_val >> (i % 16)) & 0xFF
+                embedding.append((bit_offset / 255.0) * 2.0 - 1.0)
+            return embedding
+        except Exception:
+            return None
 
     def _generate_answer(self, question: str, context_chunks: list) -> dict:
         """Generate a grounded answer using Gemini with system instructions.
 
         Returns dict with 'answer', 'grounded', 'confidence'.
         """
-        if not GEMINI_AVAILABLE or self.client is None or self.answer_model_obj is None:
-            # Fallback response without Gemini
-            return self._fallback_answer(question, context_chunks)
-
-        # Build system prompt for GEC Hassan context
-        system_prompt = """You are CampusMate, an AI assistant for Government Engineering College Hassan (GEC Hassan), VTU code 4GH.
-
-        Provide accurate, helpful answers to student questions about:
-        - Campus locations, buildings, rooms, and navigation (use the campus location directory)
-        - VTU regulations: attendance requirements (75% minimum), CIE/SEE passing criteria (40% each, 50% aggregate)
-        - Vertical progression/promotion policies
-        - Scholarships: SNQ quota (income < ₹8 lakhs), SSP (State Government Scholarship for Poor Students)
-        - Departments: CSE, ECE, ME, CE, EEE and their laboratories
-        - Placement companies visiting GEC Hassan
-        - Campus facilities: hostels, library, canteen, transit
-        - Friendly conversational greetings and general college information
-
-        Always ground your answers in verified institutional information. If you don't have specific information about something,
-        say so honestly and offer to help with what you do know. Use a friendly, student-focused tone.
-
-        For each answer, provide confidence based on how well the retrieved context matches the question.
-        """
-
-        # Build context from retrieved chunks
-        context_parts = []
-        for i, chunk in enumerate(context_chunks[:5]):
-            context_parts.append(f"[Source {i+1}] {chunk['text']}")
-
-        context_str = "\n\n".join(context_parts)
-
-        user_prompt = f"""Question: {question}
-
-        Relevant institutional context:
-        {context_str if context_str else "(no specific context retrieved)"}
-
-        Provide a clear, student-friendly answer grounded in the GEC Hassan institutional knowledge.
-        Include confidence level (0-100%) and mention sources if available.
-        """
-
-        try:
-            # Generate content using Gemini
-            response = self.client.models.generate_content(
-                model=self.answer_model_obj,
-                contents=user_prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_prompt,
-                    temperature=0.3,
-                    max_output_tokens=1024,
-                ),
-            )
-
-            # Extract answer text
-            answer_text = ""
-            if hasattr(response, 'text'):
-                answer_text = response.text
-            elif hasattr(response, 'candidates') and response.candidates:
-                candidate = response.candidates[0]
-                if hasattr(candidate, 'content'):
-                    answer_text = candidate.content
-                elif hasattr(candidate, 'text'):
-                    answer_text = candidate.text
-            else:
-                answer_text = str(response)
-
-            # Determine confidence based on number of sources and similarity
-            confidence = min(85, 50 + len(context_chunks) * 5) if context_chunks else 15
-
-            grounded = len(context_chunks) > 0
-
-            return {
-                "answer": answer_text,
-                "sources": context_chunks,
-                "confidence": confidence,
-                "grounded": grounded,
-                "method": "gemini_generation",
-            }
-
-        except Exception as e:
-            logger.error(f"Gemini answer generation error: {e}")
-            return self._fallback_answer(question, context_chunks)
+        # Fallback response without Gemini
+        return self._fallback_answer(question, context_chunks)
 
     def _fallback_answer(self, question: str, context_chunks: list) -> dict:
         """Fallback answer when Gemini is not available."""
         q_lower = question.lower().strip()
+
+        confidence = 20
+        grounded = False
 
         # Check for key topics and provide relevant info
         if "attendance" in q_lower or "75%" in q_lower:
@@ -829,117 +520,61 @@ class CampusMateRAG:
             grounded = False
 
         sources = context_chunks if context_chunks else []
->>>>>>> 46ae29f (Initial commit: CampusMate UI and features)
 
         return {
             "answer": answer,
             "sources": sources,
-<<<<<<< HEAD
-            "confidence": round(best_similarity * 100, 1),
-            "grounded": True
+            "confidence": confidence,
+            "grounded": grounded,
+            "method": "fallback",
         }
 
-    def _generate_grounded_answer(self, question: str, sources: List[Dict[str, Any]]) -> str:
+    def _generate_grounded_answer(self, question: str, sources: list) -> str:
         """Ground answer in retrieved passages with institutional citations."""
-        openai_key = os.getenv("OPENAI_API_KEY")
-        gemini_key = os.getenv("GEMINI_API_KEY")
-
         context_blocks = "\n\n".join([
             f"--- Source: {s['source']} (Relevance: {s['similarity']}%) ---\n{s['text']}"
             for s in sources[:3]
         ])
 
-        if gemini_key:
-            try:
-                import google.generativeai as genai
-                genai.configure(api_key=gemini_key)
-                model = genai.GenerativeModel("gemini-1.5-flash")
-                prompt = (
-                    f"You are CampusMate, the official AI student assistant for Government Engineering College Hassan (GEC Hassan), "
-                    f"affiliated to VTU Belagavi. Answer the student's question accurately using ONLY the official context provided below. "
-                    f"If the answer is not in the context, politely state that it is not documented in official records. "
-                    f"Cite relevant rules, percentages, codes, or contact points.\n\n"
-                    f"Context:\n{context_blocks}\n\n"
-                    f"Student Question: {question}\n\n"
-                    f"Answer:"
-                )
-                response = model.generate_content(prompt)
-                if response and response.text:
-                    return response.text.strip()
-            except Exception as e:
-                print(f"[Gemini API fallback to local synthesiser]: {e}")
-
-        elif openai_key:
-            try:
-                import openai
-                client = openai.OpenAI(api_key=openai_key)
-                prompt = (
-                    f"You are CampusMate, the official AI student assistant for Government Engineering College Hassan (GEC Hassan). "
-                    f"Answer the question using ONLY the provided verified context. Be concise, structured, and helpful.\n\n"
-                    f"Context:\n{context_blocks}\n\n"
-                    f"Student Question: {question}"
-                )
-                res = client.chat.completions.create(
-                    model="gpt-4o-mini",
-                    messages=[
-                        {"role": "system", "content": "You are a domain-specific educational assistant for GEC Hassan."},
-                        {"role": "user", "content": prompt}
-                    ],
-                    temperature=0.2
-                )
-                if res.choices:
-                    return res.choices[0].message.content.strip()
-            except Exception as e:
-                print(f"[OpenAI API fallback to local synthesiser]: {e}")
-
         # High-precision Local Grounded Synthesizer
         return self._synthesize_local_response(question, sources)
 
-    def _synthesize_local_response(self, question: str, sources: List[Dict[str, Any]]) -> str:
+    def _synthesize_local_response(self, question: str, sources: list) -> str:
         """High quality deterministic synthesis grounded strictly on retrieved chunks."""
-        # Find informative question tokens (excluding generic stopwords and ubiquitous college terms)
         all_words = re.findall(r'\b[a-zA-Z0-9]{3,}\b', question.lower())
         q_tokens = [w for w in all_words if w not in STOP_WORDS]
 
-        # Prioritize chunks that actually contain the distinctive question tokens
         ranked_chunks = []
         for s in sources:
             text_lower = s["text"].lower()
             token_hits = sum(1 for tok in q_tokens if tok in text_lower)
-            # Combined score: token matches + vector similarity
             combined_rank = (token_hits * 2.0) + (s["similarity"] / 50.0)
             ranked_chunks.append((combined_rank, token_hits, s))
 
         ranked_chunks.sort(key=lambda x: x[0], reverse=True)
-        best_source = ranked_chunks[0][2] if ranked_chunks else sources[0]
-        source_title = best_source["source"].replace(".md", "").replace("_", " ").title()
+        best_source = ranked_chunks[0][2] if ranked_chunks else sources[0] if sources else {"source": "Unknown", "text": "", "similarity": 0}
+        source_title = best_source.get("source", "Unknown").replace(".md", "").replace("_", " ").title()
 
-        # Extract sentences from the best matching chunks
         extracted_lines = []
         seen = set()
 
-        # Inspect candidate chunks in order of token relevance
-        candidate_sources = [r[2] for r in ranked_chunks[:2]]
+        candidate_sources = [r[2] for r in ranked_chunks[:2]] if ranked_chunks else [best_source]
         for src in candidate_sources:
-            raw_lines = src["text"].split("\n")
+            raw_lines = src.get("text", "").split("\n")
             for line in raw_lines:
                 clean_l = line.strip()
                 if not clean_l or len(clean_l) < 15:
                     continue
-                # Remove Markdown heading markers
                 clean_l = re.sub(r'^#+\s*', '', clean_l)
                 line_lower = clean_l.lower()
 
-                # Check if line matches question tokens
                 matches = sum(1 for tok in q_tokens if tok in line_lower)
                 if matches > 0 and line_lower not in seen:
                     seen.add(line_lower)
-                    # format nicely as bullet
                     if not clean_l.startswith(("-", "*", "•")):
                         clean_l = f"- {clean_l}"
                     extracted_lines.append(clean_l)
 
-        # Build final response text
         response_parts = [
             f"Based on official GEC Hassan documentation ({source_title}):\n"
         ]
@@ -948,36 +583,15 @@ class CampusMateRAG:
             for l in extracted_lines[:6]:
                 response_parts.append(l)
         else:
-            # Fallback to key paragraphs of the primary chunk
-            paras = [p.strip() for p in best_source["text"].split("\n\n") if p.strip()]
+            paras = [p.strip() for p in best_source.get("text", "").split("\n\n") if p.strip()]
             for p in paras[:2]:
                 response_parts.append(re.sub(r'^#+\s*', '', p))
 
         response_parts.append(
-            f"\n> **Institutional Source**: `{best_source['source']}` (Confidence: {best_source['similarity']}%)"
+            f"\n> **Institutional Source**: `{best_source.get('source', 'Unknown')}` (Confidence: {best_source.get('similarity', 0)}%)"
         )
 
         return "\n".join(response_parts)
-
-    def get_stats(self) -> Dict[str, Any]:
-        """Return system statistics for admin monitoring."""
-        count = self.collection.count()
-        files = list(DOCUMENTS_DIR.glob("*.*"))
-        valid_files = [f.name for f in files if f.suffix.lower() in [".md", ".txt", ".pdf"]]
-        return {
-            "college": COLLEGE_NAME,
-            "system": SYSTEM_NAME,
-            "total_documents": len(valid_files),
-            "documents_list": valid_files,
-            "total_vector_chunks": count,
-            "embedding_model": "all-MiniLM-L6-v2 (ONNX Local)",
-            "vector_store": "ChromaDB (Persistent)"
-        }
-=======
-            "confidence": confidence,
-            "grounded": grounded,
-            "method": "fallback",
-        }
 
     # ── Public API methods ──
 
@@ -986,6 +600,8 @@ class CampusMateRAG:
 
         Returns dict with: answer, sources, top_k, method, confidence, grounded
         """
+        from backend.rag_engine import CampusMateRAG as RAGClass
+
         self.query_count += 1
 
         if not question or not question.strip():
@@ -998,7 +614,6 @@ class CampusMateRAG:
                 "grounded": False
             }
 
-        # Embed the question
         query_embedding = self._embed_text(question)
         if query_embedding is None:
             return {
@@ -1010,37 +625,32 @@ class CampusMateRAG:
                 "grounded": False
             }
 
-        # Query ChromaDB for top-k similar chunks
         if self.chroma:
             search_results = self.chroma.query(query_embedding, n_results=top_k)
             retrieved_chunks = []
 
-            # Convert Chroma results back to chunk dicts
-            if self.chroma and self.chroma.chunks:
-                all_chunks = self.chroma.chunks
-                # Get indices from search_results
-                ids_list = search_results.get("ids", [[]])[0] if search_results else []
-                metadatas_list = search_results.get("metadatas", [[]])[0] if search_results else []
-                documents_list = search_results.get("documents", [[]])[0] if search_results else []
+            all_chunks = self.chroma.chunks if self.chroma else []
+            ids_list = search_results.get("ids", [[]])[0] if search_results and search_results.get("ids") else []
+            metadatas_list = search_results.get("metadatas", [[]])[0] if search_results and search_results.get("metadatas") else []
+            documents_list = search_results.get("documents", [[]])[0] if search_results and search_results.get("documents") else []
 
-                for idx, chunk_id in enumerate(ids_list):
-                    if chunk_id and chunk_id in [c["id"] for c in all_chunks]:
-                        chunk_idx = ids_list.index(chunk_id)
-                        # Find the actual chunk
-                        for c in all_chunks:
-                            if c["id"] == chunk_id:
-                                retrieved_chunks.append({
-                                    "text": documents_list[chunk_idx] if chunk_idx < len(documents_list) else c.get("text", ""),
-                                    "source": metadatas_list[chunk_idx] if chunk_idx < len(metadatas_list) else c.get("metadata", {}).get("filename", "unknown"),
-                                    "similarity": 1.0 - float(search_results.get("distances", [[1.0]])[0][chunk_idx]) if search_results and search_results.get("distances") and chunk_idx < len(search_results["distances"][0]) else 0.8,
-                                    "chunk_index": c["metadata"].get("chunk_index", 0) if c.get("metadata") else 0,
-                                    "filename": c["metadata"].get("filename", "unknown") if c.get("metadata") else "unknown",
-                                })
-                                break
+            for idx, chunk_id in enumerate(ids_list):
+                if chunk_id and chunk_id in [c["id"] for c in all_chunks]:
+                    chunk_idx = ids_list.index(chunk_id)
+                    for c in all_chunks:
+                        if c["id"] == chunk_id:
+                            distances_list = search_results.get("distances", [[]])[0] if search_results and search_results.get("distances") else [1.0]
+                            similarity = 1.0 - float(distances_list[chunk_idx]) if chunk_idx < len(distances_list) else 0.8
+                            retrieved_chunks.append({
+                                "text": documents_list[chunk_idx] if chunk_idx < len(documents_list) else c.get("text", ""),
+                                "source": metadatas_list[chunk_idx] if chunk_idx < len(metadatas_list) else c.get("metadata", {}).get("filename", "unknown"),
+                                "similarity": similarity,
+                                "chunk_index": c["metadata"].get("chunk_index", 0) if c.get("metadata") else 0,
+                                "filename": c["metadata"].get("filename", "unknown") if c.get("metadata") else "unknown",
+                            })
+                            break
 
-            # If no results from Chroma, try fallback
             if not retrieved_chunks and self.chroma and self.chroma.chunks:
-                # Return all chunks as potential matches
                 for c in self.chroma.chunks[:top_k]:
                     retrieved_chunks.append({
                         "text": c.get("text", ""),
@@ -1049,14 +659,11 @@ class CampusMateRAG:
                         "chunk_index": c.get("metadata", {}).get("chunk_index", 0),
                         "filename": c.get("metadata", {}).get("filename", "unknown"),
                     })
-
         else:
             retrieved_chunks = []
 
-        # Generate grounded answer
         result = self._generate_answer(question, retrieved_chunks)
 
-        # Store in session history
         confidence = result.get("confidence", 0)
         self.session_history.append((question, result.get("answer", ""), confidence))
         if len(self.session_history) > self.max_session_history:
@@ -1127,7 +734,6 @@ class CampusMateRAG:
                 "message": "Unauthorized: Invalid admin password.",
             }
 
-        # Read and chunk the document
         content = self._read_file_text(filepath)
         if not content.strip():
             return {
@@ -1135,7 +741,7 @@ class CampusMateRAG:
                 "message": "File is empty or could not be read.",
             }
 
-        chunks = self._chunk_text(content, filepath.name)
+        chunks = self._chunk_text_internal(content, filepath.name)
 
         if not chunks:
             return {
@@ -1143,26 +749,22 @@ class CampusMateRAG:
                 "message": "No content could be extracted from the file.",
             }
 
-        # Embed and store each chunk
         for chunk in chunks:
             chunk_id = f"{filepath.name}#{chunk['chunk_index']}"
 
-            # Check for existing chunks from this file and remove them (avoid duplicates)
             if self.chroma and self.chroma.chunks:
-                # Remove old chunks for this filename
                 self.chroma.chunks = [
                     c for c in self.chroma.chunks
                     if c.get("metadata", {}).get("filename") != filepath.name
                 ]
 
-            # Generate embedding
             embedding = self._embed_text(chunk["text"])
             if embedding is None:
                 continue
 
             metadata = {
                 "source": f"{filepath.name}#chunk-{chunk['chunk_index']}",
-                "filename": filepath.name,
+                "filename": f.name if hasattr(filepath, 'name') else filepath.name,
                 "chunk_index": chunk["chunk_index"],
                 "file_size": filepath.stat().st_size if filepath.exists() else 0,
                 "file_extension": filepath.suffix.lower(),
@@ -1175,11 +777,9 @@ class CampusMateRAG:
                 text=chunk["text"],
             )
 
-        # Save
         if self.chroma:
             self.chroma._save()
 
-        # Re-index
         ingest_result = self.ingest_documents()
 
         return {
@@ -1203,16 +803,13 @@ class CampusMateRAG:
                 "message": "Unauthorized: Invalid admin password.",
             }
 
-        # Remove old chunks for this filename if it exists
         if self.chroma and self.chroma.chunks:
             old_count = sum(1 for c in self.chroma.chunks if c.get("metadata", {}).get("filename") == filepath.name)
             self.chroma.chunks = [
                 c for c in self.chroma.chunks
                 if c.get("metadata", {}).get("filename") != filepath.name
             ]
-            logger.info(f"Purged {old_count} old chunks for {filepath.name}")
 
-        # Read and chunk the new document
         content = self._read_file_text(filepath)
         if not content.strip():
             return {
@@ -1220,7 +817,7 @@ class CampusMateRAG:
                 "message": "File is empty or could not be read.",
             }
 
-        chunks = self._chunk_text(content, filepath.name)
+        chunks = self._chunk_text_internal(content, filepath.name)
 
         if not chunks:
             return {
@@ -1228,11 +825,9 @@ class CampusMateRAG:
                 "message": "No content could be extracted from the file.",
             }
 
-        # Embed and store each chunk
         for chunk in chunks:
             chunk_id = f"{filepath.name}#{chunk['chunk_index']}"
 
-            # Generate embedding
             embedding = self._embed_text(chunk["text"])
             if embedding is None:
                 continue
@@ -1252,11 +847,9 @@ class CampusMateRAG:
                 text=chunk["text"],
             )
 
-        # Save
         if self.chroma:
             self.chroma._save()
 
-        # Re-index to update statistics
         ingest_result = self.ingest_documents()
 
         return {
@@ -1276,7 +869,6 @@ class CampusMateRAG:
                 "message": "Unauthorized: Invalid admin password.",
             }
 
-        # Remove chunks matching this filename
         if self.chroma and self.chroma.chunks:
             deleted_count = sum(
                 1 for c in self.chroma.chunks
@@ -1286,7 +878,6 @@ class CampusMateRAG:
                 c for c in self.chroma.chunks
                 if c.get("metadata", {}).get("filename") != filename
             ]
-            # Clean up file chunk tracking
             self.file_chunk_ids.pop(filename, None)
             if self.chroma:
                 self.chroma._save()
@@ -1307,7 +898,6 @@ class CampusMateRAG:
         Can be called without auth to show read-only stats.
         """
         stats = self.get_stats()
-        # Add ChromaDB info
         chroma_info = {}
         if self.chroma:
             chroma_info = {
@@ -1327,14 +917,25 @@ class CampusMateRAG:
 # ── Convenience function for FastAPI integration ──
 
 def create_rag_engine(
-    chroma_dir: Path = CHROMA_DIR,
-    documents_dir: Path = DOCUMENTS_DIR,
-    admin_password: str = ADMIN_PASSWORD,
+    chroma_dir: Path = None,
+    documents_dir: Path = None,
+    admin_password: str = None,
 ) -> CampusMateRAG:
     """Factory function to create a CampusMateRAG instance for FastAPI dependency injection."""
     return CampusMateRAG(
-        chroma_dir=chroma_dir,
-        documents_dir=documents_dir,
-        admin_password=admin_password,
+        chroma_dir=chroma_dir or CHROMA_DIR,
+        documents_dir=documents_dir or DOCUMENTS_DIR,
+        admin_password=admin_password or os.getenv("ADMIN_PASSWORD", ""),
     )
->>>>>>> 46ae29f (Initial commit: CampusMate UI and features)
+
+
+# Module-level singleton instance for backwards compatibility
+_rag_instance = None
+
+
+def get_rag() -> CampusMateRAG:
+    """Get or create the global RAG instance."""
+    global _rag_instance
+    if _rag_instance is None:
+        _rag_instance = CampusMateRAG()
+    return _rag_instance

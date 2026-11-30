@@ -194,7 +194,7 @@ def replace_document_with_auth(
 
 @router.post("/delete")
 def delete_document(
-    auth: AdminAuthRequest,
+    admin_password: str = Body(..., embed=True),
     filename: str = Body(..., embed=True)
 ) -> dict:
     """Delete a document from the knowledge base. Admin-only.
@@ -202,12 +202,12 @@ def delete_document(
     Requires valid admin password and the filename to delete.
     """
     # Verify admin password
-    is_valid = rag_engine._verify_admin(auth.admin_password)
+    is_valid = rag_engine._verify_admin(admin_password)
     if not is_valid:
         raise HTTPException(status_code=401, detail="Unauthorized: Invalid admin password.")
 
     # Delete from RAG engine
-    delete_result = rag_engine.delete_document(filename, auth.admin_password)
+    delete_result = rag_engine.delete_document(filename, admin_password)
 
     return {
         "status": delete_result.get("status", "error"),
