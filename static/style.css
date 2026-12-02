@@ -1728,11 +1728,11 @@ body {
 }
 
 .stat-label {
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: 1.65rem;
+  font-weight: 800;
   text-transform: uppercase;
   color: var(--text-muted);
-  margin-bottom: 6px;
+  margin-bottom: 3px;
 }
 
 .stat-value {
@@ -1752,6 +1752,22 @@ body {
   margin-top: 6px;
 }
 
+.stat-card-header {
+  display: flex;
+  align-items:center;
+  justify-content:initial;
+  gap: 16px;
+}
+
+.stat-card-header .stat-label,
+.stat-card-header .stat-value {
+  font-size: 1.4rem;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--text-main);
+}
+
 .admin-content-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -1759,7 +1775,7 @@ body {
 }
 
 .admin-content-grid.with-upload {
-  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  grid-template-columns: 1fr;
 }
 
 .upload-card,

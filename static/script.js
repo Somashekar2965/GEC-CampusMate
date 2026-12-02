@@ -1505,7 +1505,6 @@ function setAdminState(isAdmin, token) {
 function updateAdminUI() {
   const toggleBtn = document.getElementById('adminToggleBtn');
   const badge = document.getElementById('adminModeBadge');
-  const accessStat = document.getElementById('statAccessMode');
   const uploadCard = document.getElementById('adminUploadCard');
   const rebuildBtn = document.getElementById('rebuildBtn');
   const contentGrid = document.getElementById('documentsContentGrid');
@@ -1515,7 +1514,6 @@ function updateAdminUI() {
     toggleBtn.classList.toggle('active', adminAuthenticated);
   }
   if (badge) badge.style.display = adminAuthenticated ? 'inline-flex' : 'none';
-  if (accessStat) accessStat.textContent = adminAuthenticated ? 'Admin Unlocked' : 'Public Read';
   if (uploadCard) uploadCard.style.display = adminAuthenticated ? 'block' : 'none';
   if (rebuildBtn) rebuildBtn.style.display = adminAuthenticated ? 'inline-flex' : 'none';
   if (contentGrid) contentGrid.classList.toggle('with-upload', adminAuthenticated);
@@ -1601,14 +1599,8 @@ async function loadAdminStats() {
     if (!res.ok) return;
     const data = await res.json();
     const statDocs = document.getElementById('statDocs');
-    const statChunks = document.getElementById('statChunks');
-    const statModel = document.getElementById('statModel');
-    const statStore = document.getElementById('statStore');
 
     if (statDocs) statDocs.textContent = data.total_documents ?? data.total_documents_in_dir ?? 0;
-    if (statChunks) statChunks.textContent = data.total_vector_chunks ?? data.indexed_documents ?? 0;
-    if (statModel) statModel.textContent = data.embedding_model || 'gemini-embedding-2';
-    if (statStore) statStore.textContent = data.vector_store || 'ChromaDB';
   } catch (err) {
     console.error('Failed to load stats', err);
   }
