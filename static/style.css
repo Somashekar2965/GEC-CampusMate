@@ -809,6 +809,15 @@ body {
   font-weight: 500;
 }
 
+.home-info-strip a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.home-info-strip a:hover {
+  color: var(--emerald);
+}
+
 /* ── Student Chat View + VTU Circulars ── */
 .chat-page-inner {
   max-width: 980px;
@@ -1564,22 +1573,6 @@ body {
 
 .calc-form select:focus {
   border-color: var(--blue-primary);
-}
-
-.scheme-info {
-  margin-bottom: 10px;
-  padding: 8px 12px;
-  background: var(--gray-100);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-color);
-  font-size: 0.85rem;
-}
-
-.scheme-info code {
-  background: var(--gray-200);
-  padding: 2px 6px;
-  border-radius: var(--radius-sm);
-  font-family: 'Fira Code', monospace;
 }
 
 .result-box,

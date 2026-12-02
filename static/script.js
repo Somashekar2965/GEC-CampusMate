@@ -476,9 +476,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   setupSectionScrollHandlers();
-
-  // Initialize VTU Calculator scheme selector
-  updateSchemeInfo();
 });
 
 // ── Global Cross-Section Search & Debounced Autocomplete ──
@@ -1440,24 +1437,6 @@ const VTU_SCHEMES = {
     convertToPercentage: (cgpa) => Math.round(Math.max(0, cgpa * 9.5 - 45) * 100) / 100
   }
 };
-
-function updateSchemeInfo() {
-  const schemeSelect = document.getElementById('schemeSelect');
-  const schemeInfo = document.getElementById('schemeInfo');
-  const formulaDisplay = document.getElementById('formulaDisplay');
-
-  if (!schemeSelect || !schemeInfo || !formulaDisplay) return;
-
-  const selectedScheme = schemeSelect.value;
-  const schemeData = VTU_SCHEMES[selectedScheme];
-
-  if (schemeData) {
-    schemeInfo.style.display = 'block';
-    formulaDisplay.innerHTML = `<strong>Active Formula:</strong> ${schemeData.formula}`;
-  } else {
-    schemeInfo.style.display = 'none';
-  }
-}
 
 function calculatePercentage() {
   const cgpa = parseFloat(document.getElementById('cgpaInput')?.value);

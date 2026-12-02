@@ -186,6 +186,8 @@
             <span>Govt. Engineering College Hassan</span>
             <span>• VTU Code: 4GH • KCET: E146</span>
             <span>• Dairy Circle, B.M. Road, Hassan</span>
+            <span>• tel.: 08172-240444</span>
+            <span>• e-mail : <a href="mailto:gechassan@gmail.com" style="color: inherit; text-decoration: underline;">gechassan@gmail.com</a></span>
           </div>
         </div>
       </section>
@@ -380,17 +382,13 @@
               </div>
               <p>Convert your CGPA to percentage using the selected VTU scheme formula.</p>
 
-              <div id="schemeInfo" class="scheme-info">
-                <div id="formulaDisplay"></div>
-              </div>
-
               <div class="calc-form">
                 <label for="schemeSelect">VTU Scheme:</label>
-                <select id="schemeSelect" onchange="updateSchemeInfo(); calculatePercentage()">
+                <select id="schemeSelect" onchange="calculatePercentage()">
                   <option value="2022">2022 Scheme</option>
                   <option value="2025">2025 Scheme</option>
                   <option value="2026">2026 Scheme</option>
-                  <option value="legacy">2015,2017,2018 and 2021 scheme</option>
+                  <option value="legacy">2015,2017,2018,2021 scheme</option>
                 </select>
                 <label for="cgpaInput">Your Cumulative CGPA (out of 10):</label>
                 <input type="number" id="cgpaInput" min="0" max="10" step="0.01" placeholder="e.g. 8.25" oninput="calculatePercentage()">
