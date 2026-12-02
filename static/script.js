@@ -314,7 +314,9 @@ function switchView(viewName) {
   }
 
   const mainContent = document.getElementById('mainContent');
-  if (mainContent) mainContent.scrollTop = 0;
+  if (mainContent) {
+    mainContent.scrollTop = 0;
+  }
 
   const statusText = document.getElementById('statusText');
   if (statusText) {
@@ -341,6 +343,110 @@ function switchView(viewName) {
   closeMobileSidebar();
 }
 
+// ── Scroll-Based Section Navigation (Lightweight & Instant) ──
+const SECTION_ORDER = ['home', 'chat', 'directions', 'calc', 'admin'];
+let isSwitchingLocked = false;
+let touchStartY = 0;
+
+function getSectionElement(viewName) {
+  return document.getElementById(viewName + 'View');
+}
+
+function setupSectionScrollHandlers() {
+  const mainContent = document.getElementById('mainContent');
+  if (!mainContent) return;
+
+  // Wheel event listener for instant intent detection at boundaries
+  mainContent.addEventListener('wheel', function(e) {
+    if (isSwitchingLocked) return;
+
+    const currentIndex = SECTION_ORDER.indexOf(currentView);
+    if (currentIndex === -1) return;
+
+    const scrollTop = mainContent.scrollTop;
+    const scrollHeight = mainContent.scrollHeight;
+    const clientHeight = mainContent.clientHeight;
+
+    const atBottom = scrollTop + clientHeight >= scrollHeight - 5;
+    const atTop = scrollTop <= 5;
+
+    // Check if user is trying to scroll down at the bottom edge
+    if (e.deltaY > 0 && atBottom) {
+      if (currentIndex < SECTION_ORDER.length - 1) {
+        e.preventDefault();
+        isSwitchingLocked = true;
+
+        const nextView = SECTION_ORDER[currentIndex + 1];
+        switchView(nextView);
+        mainContent.scrollTop = 0;
+
+        setTimeout(() => {
+          isSwitchingLocked = false;
+        }, 280);
+      }
+    }
+    // Check if user is trying to scroll up at the top edge
+    else if (e.deltaY < 0 && atTop) {
+      if (currentIndex > 0) {
+        e.preventDefault();
+        isSwitchingLocked = true;
+
+        const prevView = SECTION_ORDER[currentIndex - 1];
+        switchView(prevView);
+
+        // Instant set to bottom of previous section
+        mainContent.scrollTop = mainContent.scrollHeight;
+
+        setTimeout(() => {
+          isSwitchingLocked = false;
+        }, 280);
+      }
+    }
+  }, { passive: false });
+
+  // Touch support for mobile devices
+  mainContent.addEventListener('touchstart', function(e) {
+    if (e.touches && e.touches.length > 0) {
+      touchStartY = e.touches[0].clientY;
+    }
+  }, { passive: true });
+
+  mainContent.addEventListener('touchend', function(e) {
+    if (isSwitchingLocked) return;
+    if (!e.changedTouches || e.changedTouches.length === 0) return;
+
+    const touchEndY = e.changedTouches[0].clientY;
+    const deltaY = touchStartY - touchEndY; // Positive = swiped up (scroll down), Negative = swiped down (scroll up)
+
+    const currentIndex = SECTION_ORDER.indexOf(currentView);
+    if (currentIndex === -1) return;
+
+    const scrollTop = mainContent.scrollTop;
+    const scrollHeight = mainContent.scrollHeight;
+    const clientHeight = mainContent.clientHeight;
+
+    const atBottom = scrollTop + clientHeight >= scrollHeight - 5;
+    const atTop = scrollTop <= 5;
+
+    // Swiped up at bottom edge -> Next section
+    if (deltaY > 50 && atBottom && currentIndex < SECTION_ORDER.length - 1) {
+      isSwitchingLocked = true;
+      const nextView = SECTION_ORDER[currentIndex + 1];
+      switchView(nextView);
+      mainContent.scrollTop = 0;
+      setTimeout(() => { isSwitchingLocked = false; }, 280);
+    }
+    // Swiped down at top edge -> Previous section
+    else if (deltaY < -50 && atTop && currentIndex > 0) {
+      isSwitchingLocked = true;
+      const prevView = SECTION_ORDER[currentIndex - 1];
+      switchView(prevView);
+      mainContent.scrollTop = mainContent.scrollHeight;
+      setTimeout(() => { isSwitchingLocked = false; }, 280);
+    }
+  }, { passive: true });
+}
+
 // ── Initialization ──
 document.addEventListener('DOMContentLoaded', async () => {
   initTheme();
@@ -358,8 +464,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     refreshVtuCirculars(false)
   ]);
 
-  // Periodically check for new VTU circulars every 5 minutes
   setInterval(() => refreshVtuCirculars(false), 5 * 60 * 1000);
+
+  // Periodically check for new VTU circulars every 5 minutes
 
   const hashView = window.location.hash ? window.location.hash.substring(1) : '';
   if (hashView && document.getElementById(hashView + 'View')) {
@@ -367,6 +474,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   } else {
     switchView('home');
   }
+
+  setupSectionScrollHandlers();
 });
 
 // ── Global Cross-Section Search & Debounced Autocomplete ──
