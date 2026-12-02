@@ -476,6 +476,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   setupSectionScrollHandlers();
+
+  // Initialize VTU Calculator scheme selector
+  updateSchemeInfo();
 });
 
 // ── Global Cross-Section Search & Debounced Autocomplete ──
@@ -1414,8 +1417,51 @@ function calculatePassing() {
   `;
 }
 
+// VTU Scheme-specific CGPA conversion formulas
+const VTU_SCHEMES = {
+  legacy: {
+    name: '2015-2018 (Legacy)',
+    formula: '(CGPA - 0.75) × 10',
+    convertToPercentage: (cgpa) => Math.round(Math.max(0, (cgpa - 0.75) * 10) * 100) / 100
+  },
+  '2022': {
+    name: '2022 Scheme',
+    formula: '(CGPA - 0.50) × 10',
+    convertToPercentage: (cgpa) => Math.round(Math.max(0, (cgpa - 0.50) * 10) * 100) / 100
+  },
+  '2025': {
+    name: '2025 Scheme',
+    formula: 'CGPA × 10 - 50',
+    convertToPercentage: (cgpa) => Math.round(Math.max(0, cgpa * 10 - 50) * 100) / 100
+  },
+  '2026': {
+    name: '2026 Scheme',
+    formula: '(CGPA × 9.5) - 45',
+    convertToPercentage: (cgpa) => Math.round(Math.max(0, cgpa * 9.5 - 45) * 100) / 100
+  }
+};
+
+function updateSchemeInfo() {
+  const schemeSelect = document.getElementById('schemeSelect');
+  const schemeInfo = document.getElementById('schemeInfo');
+  const formulaDisplay = document.getElementById('formulaDisplay');
+
+  if (!schemeSelect || !schemeInfo || !formulaDisplay) return;
+
+  const selectedScheme = schemeSelect.value;
+  const schemeData = VTU_SCHEMES[selectedScheme];
+
+  if (schemeData) {
+    schemeInfo.style.display = 'block';
+    formulaDisplay.innerHTML = `<strong>Active Formula:</strong> ${schemeData.formula}`;
+  } else {
+    schemeInfo.style.display = 'none';
+  }
+}
+
 function calculatePercentage() {
   const cgpa = parseFloat(document.getElementById('cgpaInput')?.value);
+  const schemeSelect = document.getElementById('schemeSelect');
   const resultBox = document.getElementById('cgpaResult');
   if (!resultBox) return;
 
@@ -1425,7 +1471,10 @@ function calculatePercentage() {
     return;
   }
 
-  const percentage = Math.round(Math.max(0, (cgpa - 0.75) * 10) * 100) / 100;
+  const selectedScheme = schemeSelect?.value || 'legacy';
+  const schemeData = VTU_SCHEMES[selectedScheme] || VTU_SCHEMES.legacy;
+  const percentage = schemeData.convertToPercentage(cgpa);
+
   let classification = 'Pass Class';
   if (cgpa >= 7.75) classification = 'First Class with Distinction (FCD)';
   else if (cgpa >= 6.75) classification = 'First Class (FC)';
@@ -1433,9 +1482,9 @@ function calculatePercentage() {
 
   resultBox.className = 'result-card result-box pass';
   resultBox.innerHTML = `
-    <div class="result-title">Result: ${percentage}%</div>
+    <div class="result-title">${schemeData.name}: ${percentage}%</div>
     <p>• Class: <strong>${classification}</strong></p>
-    <p>• Formula: <code>(${cgpa} - 0.75) × 10 = ${percentage}%</code></p>
+    <p>• Formula: <code>${schemeData.formula.replace('CGPA', cgpa)} = ${percentage}%</code></p>
   `;
 }
 

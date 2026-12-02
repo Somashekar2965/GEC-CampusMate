@@ -1551,6 +1551,37 @@ body {
   border-color: var(--blue-primary);
 }
 
+.calc-form select {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 1rem;
+  background: var(--bg-secondary);
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.calc-form select:focus {
+  border-color: var(--blue-primary);
+}
+
+.scheme-info {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  background: var(--gray-100);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  font-size: 0.85rem;
+}
+
+.scheme-info code {
+  background: var(--gray-200);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  font-family: 'Fira Code', monospace;
+}
+
 .result-box,
 .result-card {
   margin-top: 16px;

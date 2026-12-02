@@ -79,7 +79,7 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M21 15v4a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
           </svg>
-          <span>Notifications</span>
+          <span>Campus Circle</span>
           <span class="nav-badge" id="circularUnreadBadge" style="display: none;">0</span>
         </button>
 
@@ -104,7 +104,7 @@
             <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
             <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
           </svg>
-          <span>Documents</span>
+          <span>Circulars</span>
         </button>
       </nav>
 
@@ -378,9 +378,20 @@
                 <span class="calc-badge">Converter</span>
                 <h3>CGPA to Percentage</h3>
               </div>
-              <p>Convert your CGPA to percentage using the official VTU formula.</p>
+              <p>Convert your CGPA to percentage using the selected VTU scheme formula.</p>
+
+              <div id="schemeInfo" class="scheme-info">
+                <div id="formulaDisplay"></div>
+              </div>
 
               <div class="calc-form">
+                <label for="schemeSelect">VTU Scheme:</label>
+                <select id="schemeSelect" onchange="updateSchemeInfo(); calculatePercentage()">
+                  <option value="2022">2022 Scheme</option>
+                  <option value="2025">2025 Scheme</option>
+                  <option value="2026">2026 Scheme</option>
+                  <option value="legacy">2015,2017,2018 and 2021 scheme</option>
+                </select>
                 <label for="cgpaInput">Your Cumulative CGPA (out of 10):</label>
                 <input type="number" id="cgpaInput" min="0" max="10" step="0.01" placeholder="e.g. 8.25" oninput="calculatePercentage()">
               </div>
