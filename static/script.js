@@ -2361,22 +2361,45 @@ function toggleContactView() {
   }
 }
 
-// ── Scroll-Based Section Navigation (Lightweight & Instant) ──
-const SECTION_ORDER = ['home', 'chat', 'directions', 'calc', 'admin'];
+// ── Scroll-Based Section Navigation (With Boundary & Nested-Scroll Guardrails) ──
+const SECTION_ORDER = ['home', 'chat', 'directions', 'calc', 'admin', 'contact'];
 let isSwitchingLocked = false;
 let touchStartY = 0;
+let boundaryWheelAccum = 0;
+let boundaryWheelTimer = null;
 
 function getSectionElement(viewName) {
   return document.getElementById(viewName + 'View');
+}
+
+function isNestedScrollConsumer(target, deltaY) {
+  if (!target || !target.closest) return false;
+  if (target.closest('select, input, textarea')) return true;
+
+  // Never jump views while interacting with a zoomed Directions map
+  if (target.closest('#dirSvgStage') && typeof appState !== 'undefined' && appState.zoom > 1) {
+    return true;
+  }
+
+  const scrollableSelectors = '#chatMessages, #turnList, #dirSearchSuggestions, .autocomplete-dropdown, .table-scroll-wrap, .vtu-pinned-list';
+  const nested = target.closest(scrollableSelectors);
+  if (!nested) return false;
+
+  const canScroll = nested.scrollHeight > nested.clientHeight + 2;
+  if (!canScroll) return false;
+
+  if (deltaY > 0 && nested.scrollTop + nested.clientHeight < nested.scrollHeight - 3) return true;
+  if (deltaY < 0 && nested.scrollTop > 3) return true;
+  return false;
 }
 
 function setupSectionScrollHandlers() {
   const mainContent = document.getElementById('mainContent');
   if (!mainContent) return;
 
-  // Wheel event listener for instant intent detection at boundaries
   mainContent.addEventListener('wheel', function(e) {
     if (isSwitchingLocked) return;
+    if (isNestedScrollConsumer(e.target, e.deltaY)) return;
 
     const currentIndex = SECTION_ORDER.indexOf(currentView);
     if (currentIndex === -1) return;
@@ -2384,42 +2407,40 @@ function setupSectionScrollHandlers() {
     const scrollTop = mainContent.scrollTop;
     const scrollHeight = mainContent.scrollHeight;
     const clientHeight = mainContent.clientHeight;
+    const atBottom = scrollTop + clientHeight >= scrollHeight - 6;
+    const atTop = scrollTop <= 6;
 
-    const atBottom = scrollTop + clientHeight >= scrollHeight - 5;
-    const atTop = scrollTop <= 5;
-
-    // Check if user is trying to scroll down at the bottom edge
-    if (e.deltaY > 0 && atBottom) {
-      if (currentIndex < SECTION_ORDER.length - 1) {
-        e.preventDefault();
-        isSwitchingLocked = true;
-
-        const nextView = SECTION_ORDER[currentIndex + 1];
-        switchView(nextView);
-        mainContent.scrollTop = 0;
-
-        setTimeout(() => {
-          isSwitchingLocked = false;
-        }, 280);
-      }
+    const goingDown = e.deltaY > 0 && atBottom && currentIndex < SECTION_ORDER.length - 1;
+    const goingUp = e.deltaY < 0 && atTop && currentIndex > 0;
+    if (!goingDown && !goingUp) {
+      boundaryWheelAccum = 0;
+      return;
     }
-    // Check if user is trying to scroll up at the top edge
-    else if (e.deltaY < 0 && atTop) {
-      if (currentIndex > 0) {
-        e.preventDefault();
-        isSwitchingLocked = true;
 
-        const prevView = SECTION_ORDER[currentIndex - 1];
-        switchView(prevView);
+    // Require deliberate scroll gesture at boundary (prevents micro-inertia jitter)
+    boundaryWheelAccum += Math.abs(e.deltaY);
+    clearTimeout(boundaryWheelTimer);
+    boundaryWheelTimer = setTimeout(() => { boundaryWheelAccum = 0; }, 220);
 
-        // Instant set to bottom of previous section
-        mainContent.scrollTop = mainContent.scrollHeight;
+    if (Math.abs(e.deltaY) < 24 && boundaryWheelAccum < 48) return;
+    boundaryWheelAccum = 0;
 
-        setTimeout(() => {
-          isSwitchingLocked = false;
-        }, 280);
-      }
+    e.preventDefault();
+    isSwitchingLocked = true;
+
+    if (goingDown) {
+      const nextView = SECTION_ORDER[currentIndex + 1];
+      switchView(nextView);
+      mainContent.scrollTop = 0;
+    } else {
+      const prevView = SECTION_ORDER[currentIndex - 1];
+      switchView(prevView);
+      mainContent.scrollTop = mainContent.scrollHeight;
     }
+
+    setTimeout(() => {
+      isSwitchingLocked = false;
+    }, 420);
   }, { passive: false });
 
   // Touch support for mobile devices
@@ -2434,7 +2455,8 @@ function setupSectionScrollHandlers() {
     if (!e.changedTouches || e.changedTouches.length === 0) return;
 
     const touchEndY = e.changedTouches[0].clientY;
-    const deltaY = touchStartY - touchEndY; // Positive = swiped up (scroll down), Negative = swiped down (scroll up)
+    const deltaY = touchStartY - touchEndY;
+    if (isNestedScrollConsumer(e.target, deltaY)) return;
 
     const currentIndex = SECTION_ORDER.indexOf(currentView);
     if (currentIndex === -1) return;
@@ -2442,25 +2464,21 @@ function setupSectionScrollHandlers() {
     const scrollTop = mainContent.scrollTop;
     const scrollHeight = mainContent.scrollHeight;
     const clientHeight = mainContent.clientHeight;
+    const atBottom = scrollTop + clientHeight >= scrollHeight - 6;
+    const atTop = scrollTop <= 6;
 
-    const atBottom = scrollTop + clientHeight >= scrollHeight - 5;
-    const atTop = scrollTop <= 5;
-
-    // Swiped up at bottom edge -> Next section
-    if (deltaY > 50 && atBottom && currentIndex < SECTION_ORDER.length - 1) {
+    if (deltaY > 55 && atBottom && currentIndex < SECTION_ORDER.length - 1) {
       isSwitchingLocked = true;
       const nextView = SECTION_ORDER[currentIndex + 1];
       switchView(nextView);
       mainContent.scrollTop = 0;
-      setTimeout(() => { isSwitchingLocked = false; }, 280);
-    }
-    // Swiped down at top edge -> Previous section
-    else if (deltaY < -50 && atTop && currentIndex > 0) {
+      setTimeout(() => { isSwitchingLocked = false; }, 420);
+    } else if (deltaY < -55 && atTop && currentIndex > 0) {
       isSwitchingLocked = true;
       const prevView = SECTION_ORDER[currentIndex - 1];
       switchView(prevView);
       mainContent.scrollTop = mainContent.scrollHeight;
-      setTimeout(() => { isSwitchingLocked = false; }, 280);
+      setTimeout(() => { isSwitchingLocked = false; }, 420);
     }
   }, { passive: true });
 }
