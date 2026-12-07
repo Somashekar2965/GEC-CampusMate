@@ -42,10 +42,10 @@ rag_engine = get_rag()
 # Mount static files
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
-# Include modular routers
+# Include modular routers - directions MUST be registered before catch-all/static routes
 app.include_router(chat_router)
 app.include_router(admin_router)
-app.include_router(directions_router)
+app.include_router(directions_router, prefix="/api/directions", tags=["directions"])
 app.include_router(notifications_router)
 
 

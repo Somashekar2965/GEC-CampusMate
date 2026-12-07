@@ -279,73 +279,236 @@
         </div>
       </section>
 
-      <!-- Campus Directions View -->
+      <!-- Campus Directions View (Multi-Floor Indoor Wayfinding) -->
       <section id="directionsView" class="view-section">
-        <div class="view-inner">
-          <div class="directions-header">
-            <h2>Virtual Campus Location Guide</h2>
-            <p>Find exact building locations, room numbers, and walking directions across GEC Hassan.</p>
-          </div>
-
-          <div class="svg-map-container">
-            <svg id="campusSvg" viewBox="0 0 800 460" class="campus-svg" role="img" aria-label="GEC Hassan Campus Map">
-              <rect width="800" height="460" fill="#f8fafc" rx="12"/>
-              <ellipse cx="400" cy="230" rx="310" ry="170" fill="#e2e8f0" opacity="0.55"/>
-
-              <!-- Administrative Block -->
-              <rect x="90" y="65" width="130" height="95" fill="#0f172a" stroke="#2563eb" stroke-width="2" rx="8"/>
-              <text x="155" y="115" fill="#fff" font-family="Inter, sans-serif" font-size="12" font-weight="600" text-anchor="middle">Admin Block</text>
-
-              <!-- Academic Block 1 -->
-              <rect x="280" y="65" width="130" height="95" fill="#0f172a" stroke="#2563eb" stroke-width="2" rx="8"/>
-              <text x="345" y="115" fill="#fff" font-family="Inter, sans-serif" font-size="12" font-weight="600" text-anchor="middle">Academic Block 1</text>
-
-              <!-- Academic Block 2 -->
-              <rect x="470" y="65" width="130" height="95" fill="#0f172a" stroke="#2563eb" stroke-width="2" rx="8"/>
-              <text x="535" y="115" fill="#fff" font-family="Inter, sans-serif" font-size="12" font-weight="600" text-anchor="middle">Academic Block 2</text>
-
-              <!-- Library -->
-              <ellipse cx="660" cy="230" rx="80" ry="50" fill="#0f172a" stroke="#2563eb" stroke-width="2"/>
-              <text x="660" y="235" fill="#fff" font-family="Inter, sans-serif" font-size="12" font-weight="600" text-anchor="middle">Central Library</text>
-
-              <!-- Canteen -->
-              <rect x="280" y="275" width="130" height="80" fill="#0f172a" stroke="#2563eb" stroke-width="2" rx="8"/>
-              <text x="345" y="320" fill="#fff" font-family="Inter, sans-serif" font-size="12" font-weight="600" text-anchor="middle">Canteen</text>
-
-              <!-- Boys Hostel -->
-              <rect x="90" y="275" width="130" height="80" fill="#0f172a" stroke="#2563eb" stroke-width="2" rx="8"/>
-              <text x="155" y="320" fill="#fff" font-family="Inter, sans-serif" font-size="12" font-weight="600" text-anchor="middle">Boys Hostel</text>
-
-              <!-- Girls Hostel -->
-              <rect x="570" y="320" width="130" height="80" fill="#0f172a" stroke="#2563eb" stroke-width="2" rx="8"/>
-              <text x="635" y="365" fill="#fff" font-family="Inter, sans-serif" font-size="12" font-weight="600" text-anchor="middle">Girls Hostel</text>
-
-              <!-- Main Gate -->
-              <circle cx="55" cy="400" r="22" fill="#0f172a" stroke="#2563eb" stroke-width="2"/>
-              <text x="55" y="404" fill="#fff" font-family="Inter, sans-serif" font-size="10" font-weight="600" text-anchor="middle">Gate</text>
-            </svg>
-            <div id="tooltip" class="map-tooltip" style="display: none;">
-              <div class="tooltip-title"></div>
-              <div class="tooltip-text"></div>
+        <div class="view-inner dir-view-inner">
+          <!-- Header + Floor Switcher + Voice Toggle -->
+          <div class="directions-header dir-header-bar">
+            <div class="dir-title-block">
+              <h2>Campus Directions — Indoor Wayfinding</h2>
+              <p>Corridor-only turn-by-turn navigation across Government Engineering College Hassan (4GH)</p>
+            </div>
+            <div class="dir-top-actions">
+              <div class="floor-switcher" id="floorSwitcher" role="tablist" aria-label="Floor selection">
+                <button type="button" class="floor-btn" data-floor="0" onclick="switchFloor('0')">Ground Floor</button>
+                <button type="button" class="floor-btn" data-floor="1" onclick="switchFloor('1')">First Floor</button>
+                <button type="button" class="floor-btn active" data-floor="2" onclick="switchFloor('2')">Second Floor</button>
+              </div>
+              <button type="button" class="dir-voice-pill" id="voiceMuteTopBtn" onclick="toggleVoiceMute()" aria-label="Toggle voice navigation">
+                <svg class="voice-icon-on" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                </svg>
+                <span id="voiceMuteTopLabel">Voice: On</span>
+              </button>
             </div>
           </div>
 
-          <div class="locations-controls">
-            <div class="locations-search-container">
-              <input type="text" id="locationSearchInput" placeholder="Search locations: Principal, Library, CSE, Lab, Hostel..." oninput="filterLocations()">
+          <!-- Source / Destination Controls Card -->
+          <div class="directions-controls dir-controls-card">
+            <div class="dir-search-row">
+              <div class="dir-search-box">
+                <span class="dir-search-icon" aria-hidden="true">🔎</span>
+                <input type="text" id="roomQuickSearch" placeholder="Quick search room or dept (e.g. 316, CSE HOD, AIML, Physics Lab, 344)..." autocomplete="off">
+                <button type="button" class="dir-clear-search" id="clearRoomSearchBtn" style="display: none;" aria-label="Clear room filter">✕</button>
+              </div>
+              <div class="dir-click-mode" role="group" aria-label="Map click target">
+                <span class="dir-click-label">Map click sets:</span>
+                <button type="button" class="dir-mode-btn active" id="clickModeStartBtn" data-mode="start">Start</button>
+                <button type="button" class="dir-mode-btn" id="clickModeDestBtn" data-mode="dest">Destination</button>
+              </div>
             </div>
-            <div class="l-pills">
-              <button type="button" class="l-pill active" onclick="filterLocationCategory('all')">All</button>
-              <button type="button" class="l-pill" onclick="filterLocationCategory('admin')">Admin</button>
-              <button type="button" class="l-pill" onclick="filterLocationCategory('academic1')">Academic 1</button>
-              <button type="button" class="l-pill" onclick="filterLocationCategory('academic2')">Academic 2</button>
-              <button type="button" class="l-pill" onclick="filterLocationCategory('library')">Library</button>
-              <button type="button" class="l-pill" onclick="filterLocationCategory('amenities')">Amenities</button>
-              <button type="button" class="l-pill" onclick="filterLocationCategory('transit')">Transit</button>
+
+            <div class="start-dest-selector dir-selectors-grid">
+              <div class="dir-field-group">
+                <label class="form-label" for="startLocationSelect">Current / Starting Location</label>
+                <select id="startLocationSelect" onchange="updateStartLocation()">
+                  <option value="">Select a starting room or location...</option>
+                </select>
+                <div class="form-hint" id="startHint">Select from dropdown or click any room on the map (Start mode)</div>
+              </div>
+
+              <div class="dir-swap-wrap">
+                <button type="button" class="dir-swap-btn" id="swapLocationsBtn" title="Swap start and destination" aria-label="Swap start and destination">⇄</button>
+              </div>
+
+              <div class="dir-field-group">
+                <label class="form-label" for="destinationSelect">Destination Room</label>
+                <select id="destinationSelect" onchange="updateDestination()">
+                  <option value="">Select a destination room...</option>
+                </select>
+                <div class="form-hint" id="destHint">Choose target room or switch map click to Destination mode</div>
+              </div>
+            </div>
+
+            <div class="calc-action-btns dir-actions-row">
+              <button type="button" class="btn-primary" id="calculateRouteBtn">
+                Calculate Route
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M5 12h14M12 5l7 7-7 7"/>
+                </svg>
+              </button>
+              <button type="button" class="btn-start-nav" id="startNavBtn" disabled>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="5 3 19 12 5 21 5 3"/>
+                </svg>
+                Start Navigation
+              </button>
+              <button type="button" class="btn-reset" id="resetBtn" disabled>Reset</button>
             </div>
           </div>
 
-          <div id="locationsGrid" class="locations-grid"></div>
+          <!-- Interactive 2D Corridor Map + Floating Live Tracker -->
+          <div class="dir-map-workspace">
+            <div class="svg-map-container dir-map-card" id="dirMapCard">
+              <div class="dir-map-toolbar">
+                <div class="dir-map-meta">
+                  <span class="floor-indicator" id="floorBadge">Second Floor</span>
+                  <span class="dir-floor-sub" id="floorMetaLabel">55 Rooms • 13 Verified • Corridor Graph</span>
+                </div>
+                <div class="dir-zoom-controls" aria-label="Map zoom controls">
+                  <button type="button" class="dir-zoom-btn" id="zoomOutBtn" title="Zoom out" aria-label="Zoom out">−</button>
+                  <span class="dir-zoom-level" id="zoomLevelLabel">100%</span>
+                  <button type="button" class="dir-zoom-btn" id="zoomInBtn" title="Zoom in" aria-label="Zoom in">+</button>
+                  <button type="button" class="dir-zoom-btn dir-zoom-reset" id="zoomResetBtn" title="Reset zoom & pan">Fit</button>
+                </div>
+              </div>
+
+              <div class="dir-svg-stage" id="dirSvgStage">
+                <svg id="floor2Svg" viewBox="0 0 1400 1050" class="floor2-svg" role="img" aria-label="GEC Hassan Floor Blueprint Corridor Map">
+                  <defs>
+                    <filter id="dirGlow" x="-20%" y="-20%" width="140%" height="140%">
+                      <feGaussianBlur stdDeviation="3" result="blur" />
+                      <feMerge>
+                        <feMergeNode in="blur" />
+                        <feMergeNode in="SourceGraphic" />
+                      </feMerge>
+                    </filter>
+                  </defs>
+                  <g id="map-viewport">
+                    <g id="building-architecture"></g>
+                    <g id="corridor-lines"></g>
+                    <g id="room-blocks"></g>
+                    <g id="room-labels"></g>
+                    <g id="junction-dots"></g>
+                    <g id="path-highlight"></g>
+                    <g id="start-marker" style="display: none;">
+                      <circle cx="0" cy="0" r="14" fill="rgba(16,185,129,0.22)"/>
+                      <circle cx="0" cy="0" r="8" fill="#10b981" stroke="#ffffff" stroke-width="2.5"/>
+                      <text x="0" y="-17" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46" class="pin-badge-text">START</text>
+                    </g>
+                    <g id="dest-marker" style="display: none;">
+                      <circle cx="0" cy="0" r="15" fill="rgba(239,68,68,0.22)"/>
+                      <circle cx="0" cy="0" r="8" fill="#ef4444" stroke="#ffffff" stroke-width="2.5"/>
+                      <text x="0" y="-18" text-anchor="middle" font-size="11" font-weight="700" fill="#991b1b" class="pin-badge-text">DEST</text>
+                    </g>
+                    <g id="user-marker-svg" style="display: none;">
+                      <circle cx="0" cy="0" r="16" fill="rgba(37,99,235,0.25)"/>
+                      <circle cx="0" cy="0" r="9" fill="#2563eb" stroke="#ffffff" stroke-width="3"/>
+                      <circle cx="0" cy="0" r="3" fill="#ffffff"/>
+                    </g>
+                  </g>
+                </svg>
+
+                <!-- Floating Live Direction Tracker -->
+                <div class="live-tracker-card dir-floating-tracker" id="liveTrackerCard" style="display: none;">
+                  <div class="tracker-header">
+                    <div>
+                      <span class="tracker-title">Live Direction Tracker</span>
+                      <span class="dir-step-counter" id="trackerStepCounter">Step 0 of 0</span>
+                    </div>
+                    <button type="button" class="btn-voice-mute" id="voiceMuteBtn" onclick="toggleVoiceMute()" aria-label="Toggle voice guidance" title="Mute / Unmute voice">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                      </svg>
+                    </button>
+                  </div>
+                  <div class="tracker-content">
+                    <div class="user-marker-container dir-tracker-status">
+                      <div class="dir-turn-badge" id="trackerTurnBadge">🧭</div>
+                      <span id="userMarkerLabel">Ready at Start</span>
+                    </div>
+                    <div id="livePathAhead" style="display: block;">
+                      <p class="dir-ahead-label">Next Turn Ahead</p>
+                      <p id="nextInstruction">Press Next Step or Auto-Walk to begin.</p>
+                      <p id="remainingDistance">0.0 m remaining</p>
+                    </div>
+                    <div id="completedBreadcrumb" style="display: none;">
+                      <p>Completed path behind you is automatically erased.</p>
+                    </div>
+                  </div>
+                  <div class="tracker-footer">
+                    <button type="button" class="btn-next-step" id="nextStepBtn" disabled>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M5 12h14M12 5l7 7-7 7"/>
+                      </svg>
+                      Next Step
+                    </button>
+                    <button type="button" class="btn-auto-walk" id="autoWalkBtn" disabled>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="5 3 19 12 5 21 5 3"/>
+                      </svg>
+                      Auto-Walk
+                    </button>
+                    <button type="button" class="btn-reset-tracker" id="resetTrackerBtn">Reset</button>
+                  </div>
+                </div>
+
+                <div id="svgTooltip" class="map-tooltip" style="display: none;">
+                  <div class="tooltip-title"></div>
+                  <div class="tooltip-text"></div>
+                </div>
+              </div>
+
+              <!-- Map Legend -->
+              <div class="dir-map-legend" aria-label="Map legend">
+                <span class="legend-item"><span class="legend-swatch swatch-verified"></span>Verified Room</span>
+                <span class="legend-item"><span class="legend-swatch swatch-unverified"></span>Other / Unassigned Room</span>
+                <span class="legend-item"><span class="legend-swatch swatch-stair"></span>Staircase</span>
+                <span class="legend-item"><span class="legend-swatch swatch-corridor"></span>Walkable Corridor</span>
+                <span class="legend-item"><span class="legend-swatch swatch-route"></span>Route Ahead</span>
+                <span class="legend-item"><span class="legend-swatch swatch-start"></span>Start</span>
+                <span class="legend-item"><span class="legend-swatch swatch-dest"></span>Destination</span>
+                <span class="legend-item"><span class="legend-swatch swatch-user"></span>You</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Turn-by-Turn Route Summary Card -->
+          <div class="route-card" id="routeCard" style="display: none;">
+            <div class="card-header">
+              <h3 id="routeHeaderTitle">Route from <span id="routeStartRoom">—</span> to <span id="routeDestRoom">—</span></h3>
+              <div class="dir-route-badges">
+                <span class="route-distance" id="routeDistance">0.0 m</span>
+                <span class="floor-indicator" id="routeFloorBadge">Second Floor</span>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="turnList" class="turn-list"></div>
+            </div>
+          </div>
+
+          <!-- Summary Statistics Cards -->
+          <div class="directions-stats">
+            <div class="stat-item">
+              <div class="stat-value" id="totalRoomsStat">55</div>
+              <div class="stat-label">Total Floor Rooms</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-value" id="totalVerified">13</div>
+              <div class="stat-label">Verified Rooms</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-value" id="totalDistance">0 m</div>
+              <div class="stat-label">Route Distance</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-value" id="algorithm">Dijkstra</div>
+              <div class="stat-label">Corridor Routing</div>
+            </div>
+          </div>
         </div>
       </section>
 

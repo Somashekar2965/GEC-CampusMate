@@ -1469,6 +1469,811 @@ body {
   background: var(--blue-hover);
 }
 
+/* ── Campus Directions Multi-Floor Wayfinding Styles (Scoped) ── */
+
+#directionsView .dir-view-inner {
+  max-width: 1180px;
+}
+
+#directionsView .dir-header-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  text-align: left;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+#directionsView .dir-title-block h2 {
+  margin-bottom: 4px;
+}
+
+#directionsView .dir-title-block p {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+#directionsView .dir-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+#directionsView .floor-switcher {
+  display: inline-flex;
+  gap: 6px;
+  margin: 0;
+  padding: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  box-shadow: var(--shadow-sm);
+}
+
+#directionsView .floor-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.18s ease;
+  flex-shrink: 0;
+}
+
+#directionsView .floor-btn:hover {
+  background: var(--blue-light);
+  color: var(--blue-primary);
+}
+
+#directionsView .floor-btn.active {
+  background: var(--blue-primary);
+  color: #ffffff;
+  border-color: var(--blue-primary);
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+}
+
+#directionsView .dir-voice-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+#directionsView .dir-voice-pill:hover {
+  border-color: var(--blue-primary);
+  color: var(--blue-primary);
+}
+
+#directionsView .dir-voice-pill.muted {
+  background: var(--gray-100);
+  color: var(--text-muted);
+}
+
+/* Controls Card */
+#directionsView .dir-controls-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 18px;
+}
+
+#directionsView .dir-search-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+#directionsView .dir-search-box {
+  position: relative;
+  flex: 1 1 320px;
+  display: flex;
+  align-items: center;
+}
+
+#directionsView .dir-search-icon {
+  position: absolute;
+  left: 12px;
+  font-size: 0.9rem;
+  pointer-events: none;
+}
+
+#directionsView #roomQuickSearch {
+  width: 100%;
+  padding: 9px 34px 9px 36px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--gray-50);
+  color: var(--text-main);
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+#directionsView #roomQuickSearch:focus {
+  border-color: var(--blue-primary);
+  box-shadow: 0 0 0 3px var(--blue-light);
+}
+
+#directionsView .dir-clear-search {
+  position: absolute;
+  right: 10px;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.85rem;
+  padding: 4px;
+}
+
+#directionsView .dir-click-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--gray-50);
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  padding: 4px 6px 4px 12px;
+}
+
+#directionsView .dir-click-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+#directionsView .dir-mode-btn {
+  border: none;
+  background: transparent;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+#directionsView .dir-mode-btn.active {
+  background: var(--blue-primary);
+  color: #ffffff;
+}
+
+#directionsView .dir-selectors-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  margin-bottom: 14px;
+}
+
+#directionsView .dir-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+#directionsView .form-label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin: 0;
+}
+
+#directionsView .dir-field-group select {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--gray-50);
+  color: var(--text-main);
+  font-size: 0.9rem;
+  cursor: pointer;
+  margin: 0;
+  line-height: 1.4;
+}
+
+#directionsView .dir-field-group select:focus {
+  outline: none;
+  border-color: var(--blue-primary);
+  box-shadow: 0 0 0 3px var(--blue-light);
+}
+
+#directionsView .form-hint {
+  font-size: 0.77rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+  margin: 0;
+  min-height: 18px;
+}
+
+#directionsView .dir-swap-wrap {
+  padding-top: 28px;
+}
+
+#directionsView .dir-swap-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--border-color);
+  background: var(--gray-50);
+  color: var(--text-main);
+  font-size: 1.05rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.18s ease;
+}
+
+#directionsView .dir-swap-btn:hover {
+  border-color: var(--blue-primary);
+  color: var(--blue-primary);
+  background: var(--blue-light);
+}
+
+#directionsView .dir-actions-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+#directionsView .btn-primary,
+#directionsView .btn-start-nav,
+#directionsView .btn-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 18px;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+#directionsView .btn-primary {
+  background: var(--blue-primary);
+  color: #ffffff;
+  border: none;
+}
+
+#directionsView .btn-primary:hover {
+  background: var(--blue-hover);
+}
+
+#directionsView .btn-start-nav {
+  background: var(--emerald);
+  color: #ffffff;
+  border: none;
+}
+
+#directionsView .btn-start-nav:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+#directionsView .btn-reset {
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+}
+
+#directionsView .btn-reset:hover:not(:disabled) {
+  border-color: var(--blue-primary);
+  color: var(--blue-primary);
+  background: var(--blue-light);
+}
+
+#directionsView button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+/* Map Card & Zoom Stage */
+#directionsView .dir-map-card {
+  padding: 14px 16px 16px;
+  margin-bottom: 20px;
+  text-align: left;
+}
+
+#directionsView .dir-map-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+#directionsView .dir-map-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+#directionsView .floor-indicator {
+  background: var(--blue-light);
+  color: var(--blue-primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 11px;
+  border-radius: 999px;
+}
+
+#directionsView .dir-floor-sub {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+#directionsView .dir-zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--gray-50);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 3px;
+}
+
+#directionsView .dir-zoom-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+#directionsView .dir-zoom-btn:hover {
+  background: var(--blue-light);
+  color: var(--blue-primary);
+}
+
+#directionsView .dir-zoom-level {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  min-width: 42px;
+  text-align: center;
+}
+
+#directionsView .dir-svg-stage {
+  position: relative;
+  width: 100%;
+  background: #f8fafc;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  min-height: 480px;
+}
+
+[data-theme="dark"] #directionsView .dir-svg-stage {
+  background: #0f172a;
+}
+
+#directionsView .floor2-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 700px;
+  cursor: grab;
+  user-select: none;
+}
+
+#directionsView .floor2-svg:active {
+  cursor: grabbing;
+}
+
+#directionsView .dir-room-rect {
+  cursor: pointer;
+  transition: fill 0.15s ease, stroke 0.15s ease, stroke-width 0.15s ease;
+}
+
+#directionsView .dir-room-rect:hover {
+  filter: brightness(0.95);
+  stroke: #2563eb;
+  stroke-width: 2.2;
+}
+
+#directionsView .dir-room-selected-start {
+  stroke: #10b981 !important;
+  stroke-width: 3 !important;
+}
+
+#directionsView .dir-room-selected-dest {
+  stroke: #ef4444 !important;
+  stroke-width: 3 !important;
+}
+
+/* Floating Live Direction Tracker */
+#directionsView .dir-floating-tracker {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 300px;
+  max-width: calc(100% - 28px);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  box-shadow: var(--shadow-xl);
+  z-index: 20;
+  margin: 0;
+}
+
+#directionsView .tracker-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+#directionsView .tracker-title {
+  display: block;
+  font-weight: 700;
+  font-size: 0.94rem;
+  color: var(--text-main);
+}
+
+#directionsView .dir-step-counter {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+#directionsView .btn-voice-mute {
+  background: var(--gray-100);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  cursor: pointer;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#directionsView .btn-voice-mute:hover {
+  color: var(--blue-primary);
+  border-color: var(--blue-primary);
+}
+
+#directionsView .btn-voice-mute.muted {
+  color: var(--red);
+  background: rgba(239, 68, 68, 0.1);
+}
+
+#directionsView .dir-tracker-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  margin: 0 0 10px;
+}
+
+#directionsView .dir-turn-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--blue-primary);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+#directionsView #userMarkerLabel {
+  color: var(--text-main);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+#directionsView #livePathAhead {
+  background: var(--blue-light);
+  border: 1px solid rgba(37, 99, 235, 0.25);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  margin: 0 0 10px;
+}
+
+#directionsView .dir-ahead-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 700;
+  color: var(--blue-primary);
+  margin: 0 0 4px;
+}
+
+#directionsView #nextInstruction {
+  color: var(--text-main);
+  font-weight: 600;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  margin: 0 0 4px;
+}
+
+#directionsView #remainingDistance {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  margin: 0;
+}
+
+#directionsView #completedBreadcrumb {
+  background: var(--gray-100);
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
+  margin: 0 0 10px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+#directionsView #completedBreadcrumb p {
+  margin: 0;
+}
+
+#directionsView .tracker-footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 6px;
+}
+
+#directionsView .btn-next-step,
+#directionsView .btn-auto-walk,
+#directionsView .btn-reset-tracker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#directionsView .btn-next-step {
+  background: var(--blue-primary);
+  color: #ffffff;
+  border: none;
+}
+
+#directionsView .btn-auto-walk {
+  background: var(--bg-card);
+  color: var(--blue-primary);
+  border: 1px solid var(--blue-primary);
+}
+
+#directionsView .btn-auto-walk.paused {
+  background: var(--amber);
+  color: #ffffff;
+  border-color: var(--amber);
+}
+
+#directionsView .btn-reset-tracker {
+  background: var(--gray-100);
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+}
+
+/* Map Legend */
+#directionsView .dir-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-color);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+#directionsView .legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#directionsView .legend-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  display: inline-block;
+  border: 1px solid rgba(15, 23, 42, 0.2);
+}
+
+#directionsView .swatch-verified { background: #dbeafe; border-color: #2563eb; }
+#directionsView .swatch-unverified { background: #f1f5f9; border-color: #94a3b8; }
+#directionsView .swatch-stair { background: #fef3c7; border-color: #d97706; }
+#directionsView .swatch-corridor { background: #e2e8f0; border-color: #cbd5e1; }
+#directionsView .swatch-route { background: #2563eb; border-radius: 999px; }
+#directionsView .swatch-start { background: #10b981; border-radius: 50%; }
+#directionsView .swatch-dest { background: #ef4444; border-radius: 50%; }
+#directionsView .swatch-user { background: #3b82f6; border-radius: 50%; }
+
+/* Route Summary Card */
+#directionsView .route-card {
+  background: var(--bg-card);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-color);
+  margin-bottom: 20px;
+}
+
+#directionsView .card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+#directionsView .card-header h3 {
+  font-weight: 700;
+  font-size: 1.02rem;
+  color: var(--text-main);
+  margin: 0;
+}
+
+#directionsView .dir-route-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#directionsView .route-distance {
+  color: var(--blue-primary);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+#directionsView .turn-list {
+  max-height: 260px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+#directionsView .turn-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  background: var(--gray-50);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  margin-bottom: 6px;
+  font-size: 0.87rem;
+  color: var(--text-main);
+}
+
+#directionsView .turn-item.active-turn {
+  background: var(--blue-light);
+  border-color: var(--blue-primary);
+  font-weight: 600;
+}
+
+#directionsView .turn-item.done-turn {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+#directionsView .turn-number {
+  flex-shrink: 0;
+  font-weight: 700;
+  color: var(--blue-primary);
+}
+
+#directionsView .turn-instruction {
+  flex: 1;
+  line-height: 1.4;
+}
+
+#directionsView .turn-distance {
+  color: var(--text-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+}
+
+/* Stats Grid */
+#directionsView .directions-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 4px;
+}
+
+#directionsView .stat-item {
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  text-align: center;
+  border: 1px solid var(--border-color);
+}
+
+#directionsView .stat-value {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: var(--blue-primary);
+  margin-bottom: 2px;
+  line-height: 1.2;
+}
+
+#directionsView .stat-label {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+@media (max-width: 960px) {
+  #directionsView .dir-selectors-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  #directionsView .dir-swap-wrap {
+    padding-top: 0;
+    display: flex;
+    justify-content: center;
+  }
+
+  #directionsView .dir-floating-tracker {
+    position: static;
+    width: 100%;
+    max-width: 100%;
+    margin-top: 12px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  #directionsView .directions-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  #directionsView .directions-stats {
+    grid-template-columns: 1fr;
+  }
+
+  #directionsView .tracker-footer {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ── VTU Calculator View ── */
 .calc-header {
   text-align: center;
