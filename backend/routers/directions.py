@@ -120,6 +120,8 @@ async def get_floor_rooms(floor: str) -> dict:
                 "department": info.get("department", "Unknown"),
                 "verified": info.get("verified", False),
                 "node": info.get("node"),
+                "door": info.get("door"),
+                "entry": info.get("entry"),
             }
             for room_num, info in sorted(rooms.items())
         ],
@@ -151,6 +153,8 @@ async def get_room_info_endpoint(
         "floor_label": room_info.get("floor", "Second Floor"),
         "floor": int(floor) if floor in ("0", "1", "2") else 2,
         "graph_node": room_info.get("node", None),
+        "door": room_info.get("door"),
+        "entry": room_info.get("entry"),
         "nearby_rooms": [
             {"room_number": r["room_number"], "name": r["name"]}
             for r in nearby_rooms[:5]

@@ -1583,9 +1583,120 @@ body {
 
 #directionsView .dir-search-box {
   position: relative;
-  flex: 1 1 320px;
+  flex: 1 1 340px;
   display: flex;
   align-items: center;
+}
+
+#directionsView .dir-search-suggestions {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xl);
+  max-height: 290px;
+  overflow-y: auto;
+  z-index: 40;
+  padding: 6px;
+}
+
+#directionsView .dir-suggestion-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+#directionsView .dir-suggestion-item:hover,
+#directionsView .dir-suggestion-item.active {
+  background: var(--blue-light);
+}
+
+#directionsView .dir-suggestion-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+#directionsView .dir-suggestion-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--blue-primary);
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+#directionsView .dir-suggestion-num.unverified {
+  background: var(--gray-500);
+}
+
+#directionsView .dir-suggestion-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+#directionsView .dir-suggestion-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#directionsView .dir-suggestion-meta {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+}
+
+#directionsView .dir-suggestion-actions {
+  display: inline-flex;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+#directionsView .dir-sug-btn {
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-main);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#directionsView .dir-sug-btn.start:hover {
+  border-color: var(--emerald);
+  color: var(--emerald);
+}
+
+#directionsView .dir-sug-btn.dest:hover {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+#directionsView .dir-suggestion-empty {
+  padding: 12px;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--text-muted);
 }
 
 #directionsView .dir-search-icon {
@@ -1871,7 +1982,7 @@ body {
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   overflow: hidden;
-  min-height: 480px;
+  min-height: 440px;
 }
 
 [data-theme="dark"] #directionsView .dir-svg-stage {
@@ -1882,9 +1993,19 @@ body {
   display: block;
   width: 100%;
   height: auto;
-  max-height: 700px;
+  max-height: 660px;
   cursor: grab;
   user-select: none;
+}
+
+@keyframes dirPulseFocus {
+  0% { stroke-opacity: 1; stroke-width: 4; }
+  50% { stroke-opacity: 0.45; stroke-width: 7; }
+  100% { stroke-opacity: 1; stroke-width: 4; }
+}
+
+#directionsView .dir-focus-ring {
+  animation: dirPulseFocus 1.2s ease-in-out infinite;
 }
 
 #directionsView .floor2-svg:active {
@@ -1950,16 +2071,27 @@ body {
   color: var(--text-muted);
 }
 
-#directionsView .btn-voice-mute {
+#directionsView .dir-tracker-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#directionsView .btn-voice-mute,
+#directionsView .btn-close-tracker {
   background: var(--gray-100);
   border: 1px solid var(--border-color);
   color: var(--text-main);
   cursor: pointer;
   padding: 6px;
+  min-width: 30px;
+  height: 30px;
   border-radius: var(--radius-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  font-size: 0.85rem;
+  font-weight: 700;
 }
 
 #directionsView .btn-voice-mute:hover {
@@ -1967,9 +2099,29 @@ body {
   border-color: var(--blue-primary);
 }
 
+#directionsView .btn-close-tracker:hover {
+  color: var(--red);
+  border-color: var(--red);
+  background: rgba(239, 68, 68, 0.1);
+}
+
 #directionsView .btn-voice-mute.muted {
   color: var(--red);
   background: rgba(239, 68, 68, 0.1);
+}
+
+/* Stabilized non-jittering room hover HUD inside Campus Directions */
+#directionsView .map-tooltip {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  top: auto;
+  right: auto;
+  pointer-events: none;
+  min-width: 220px;
+  max-width: 340px;
+  z-index: 25;
+  box-shadow: var(--shadow-lg);
 }
 
 #directionsView .dir-tracker-status {
@@ -2208,37 +2360,6 @@ body {
   font-size: 0.78rem;
 }
 
-/* Stats Grid */
-#directionsView .directions-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin-top: 4px;
-}
-
-#directionsView .stat-item {
-  background: var(--bg-card);
-  border-radius: var(--radius-md);
-  padding: 14px 16px;
-  text-align: center;
-  border: 1px solid var(--border-color);
-}
-
-#directionsView .stat-value {
-  font-size: 1.45rem;
-  font-weight: 800;
-  color: var(--blue-primary);
-  margin-bottom: 2px;
-  line-height: 1.2;
-}
-
-#directionsView .stat-label {
-  font-size: 0.74rem;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-
 @media (max-width: 960px) {
   #directionsView .dir-selectors-grid {
     grid-template-columns: 1fr;
@@ -2258,17 +2379,9 @@ body {
     margin-top: 12px;
     box-shadow: var(--shadow-sm);
   }
-
-  #directionsView .directions-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 560px) {
-  #directionsView .directions-stats {
-    grid-template-columns: 1fr;
-  }
-
   #directionsView .tracker-footer {
     grid-template-columns: 1fr;
   }
@@ -3147,4 +3260,236 @@ body {
   .message {
     max-width: 96%;
   }
+}
+
+/* ── Home Dynamic Topic Pill Info Panel ── */
+#homeView .home-topic-info-panel {
+  max-width: 1020px;
+  margin: 0 auto 24px;
+}
+
+#homeView .home-topic-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+#homeView .home-topic-panel-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin: 0;
+}
+
+#homeView .home-topic-deselect-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#homeView .home-topic-deselect-btn:hover {
+  border-color: var(--blue-primary);
+  color: var(--blue-primary);
+}
+
+#homeView .home-topic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 16px;
+}
+
+#homeView .home-topic-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+#homeView .home-topic-badge {
+  display: inline-block;
+  align-self: flex-start;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--blue-light);
+  color: var(--blue-primary);
+  text-transform: uppercase;
+}
+
+#homeView .home-topic-card h4 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+#homeView .home-topic-card p,
+#homeView .home-topic-card li {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin: 0;
+}
+
+#homeView .home-topic-points {
+  padding-left: 16px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#homeView .home-topic-action {
+  margin-top: auto;
+  align-self: flex-start;
+  background: var(--blue-primary);
+  color: #ffffff;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 7px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#homeView .home-topic-action:hover {
+  background: var(--blue-hover);
+}
+
+/* ── Contact Us View (Scoped) ── */
+#contactView .contact-view-inner {
+  max-width: 1080px;
+}
+
+#contactView .contact-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+
+#contactView .contact-header h2 {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--text-main);
+  margin: 0 0 6px;
+}
+
+#contactView .contact-header p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+#contactView .contact-close-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  border-radius: var(--radius-md);
+  padding: 8px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#contactView .contact-close-btn:hover {
+  border-color: var(--blue-primary);
+  color: var(--blue-primary);
+}
+
+#contactView .contact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 18px;
+}
+
+#contactView .contact-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#contactView .contact-card-badge {
+  align-self: flex-start;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--blue-light);
+  color: var(--blue-primary);
+}
+
+#contactView .contact-card h3 {
+  margin: 0;
+  font-size: 1.06rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+#contactView .contact-card p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+#contactView .contact-list {
+  padding-left: 18px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 0.86rem;
+  color: var(--text-main);
+  line-height: 1.45;
+}
+
+#contactView .contact-list a {
+  color: var(--blue-primary);
+  text-decoration: underline;
+}
+
+#contactView .contact-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+#contactView .contact-action-btn {
+  padding: 8px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#contactView .contact-action-btn.primary {
+  background: var(--blue-primary);
+  color: #ffffff;
+  border-color: var(--blue-primary);
 }

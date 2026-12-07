@@ -1,7 +1,8 @@
 // CampusMate VTU Student Portal - Client Application
 
 let currentView = 'home';
-let activeCategory = 'locations';
+let lastNonContactView = 'home';
+let activeCategory = null;
 let activeLocationCategory = 'all';
 let sessionHistory = [];
 let currentDeleteFilename = '';
@@ -77,264 +78,323 @@ const CALCULATOR_TOOLS = [
 ];
 
 // ------------------------------------------------------------
-// Multi-Floor Indoor Wayfinding Engine (Ground, First, Second Floor)
+// Multi-Floor Indoor Wayfinding Engine (Horizontal Layout 1600x920)
 // ------------------------------------------------------------
 
-const DIR_SCALE_M_PER_UNIT = 0.06;
+const DIR_SCALE_M_PER_UNIT = 0.05;
 
-const FLOOR2_NODE_COORDS = {
-  entrance_rotunda: { x: 700, y: 75, type: 'entry', label: 'Main Entrance Rotunda' },
-  upper_cross_mid: { x: 700, y: 115, type: 'hall', label: 'Upper Rotunda Gallery' },
-  upper_cross_w: { x: 475, y: 115, type: 'hall', label: 'Upper Left Corridor' },
-  upper_nw_corner: { x: 365, y: 115, type: 'hall', label: 'Upper Left Corner' },
-  upper_cross_e: { x: 925, y: 115, type: 'hall', label: 'Upper Right Corridor' },
-  upper_ne_corner: { x: 1035, y: 115, type: 'hall', label: 'Upper Right Corner' },
-  stair_a: { x: 475, y: 152, type: 'stairwell', label: 'Stair-A (Left Wing)' },
-  stair_ne: { x: 925, y: 152, type: 'stairwell', label: 'NE Staircase' },
-  rotunda_lobby: { x: 700, y: 215, type: 'hall', label: 'Central Circular Lobby' },
-  lobby_corridor_w: { x: 520, y: 215, type: 'hall', label: 'Left Lobby Corridor' },
-  lobby_corridor_e: { x: 880, y: 215, type: 'hall', label: 'Right Lobby Corridor' },
-  west_corridor_upper: { x: 365, y: 215, type: 'hall', label: 'Left Wing Upper Corridor' },
-  west_corridor_lab: { x: 365, y: 272, type: 'hall', label: 'Left Wing Physics Corridor' },
-  west_cross_corner: { x: 365, y: 340, type: 'hall', label: 'Left Wing Cross Junction' },
-  stair_w: { x: 342, y: 190, type: 'stairwell', label: 'Left Wing Staircase' },
-  east_corridor_upper: { x: 1035, y: 215, type: 'hall', label: 'Right Wing Upper Corridor' },
-  east_corridor_309: { x: 1035, y: 272, type: 'hall', label: 'Right Wing Corridor (309)' },
-  east_cross_corner: { x: 1035, y: 340, type: 'hall', label: 'Right Wing Cross Junction' },
-  stair_e: { x: 1060, y: 232, type: 'stairwell', label: 'Right Wing Staircase' },
-  south_wing_bridge: { x: 700, y: 340, type: 'hall', label: 'South Wing Connector' },
-  cross_w_mid: { x: 475, y: 340, type: 'hall', label: 'Inner Left Cross-Corridor' },
-  cross_w_aiml: { x: 525, y: 340, type: 'hall', label: 'AIML / NSS Corridor Bay' },
-  cross_e_cse: { x: 880, y: 340, type: 'hall', label: 'CSE HOD Corridor Bay' },
-  cross_e_mid: { x: 945, y: 340, type: 'hall', label: 'CSE Staff / Office Corridor' },
-  west_corridor_mid: { x: 365, y: 530, type: 'hall', label: 'Left Courtyard Corridor' },
-  east_corridor_mid: { x: 1035, y: 530, type: 'hall', label: 'Right Courtyard Corridor' },
-  west_bridge_corner: { x: 365, y: 682, type: 'hall', label: 'Lower-Left Bridge Junction' },
-  east_bridge_corner: { x: 1035, y: 682, type: 'hall', label: 'Lower-Right Bridge Junction' },
-  lower_bridge_mid: { x: 700, y: 682, type: 'hall', label: 'Lower Central Connector' },
-  west_corridor_low: { x: 365, y: 790, type: 'hall', label: 'Amphitheater Side Corridor' },
-  east_corridor_low: { x: 1035, y: 790, type: 'hall', label: 'Lower-Right Wing Corridor' },
-  lower_sw_corner: { x: 365, y: 895, type: 'hall', label: 'Bottom-Left Corner' },
-  lower_se_corner: { x: 1035, y: 895, type: 'hall', label: 'Bottom-Right Corner' },
-  bottom_corridor_w: { x: 530, y: 895, type: 'hall', label: 'Bottom Corridor West' },
-  bottom_corridor_mid: { x: 700, y: 895, type: 'hall', label: 'Bottom Central Junction' },
-  bottom_corridor_e: { x: 870, y: 895, type: 'hall', label: 'Bottom Corridor East' }
-};
+function computeDoorAndEntry(info) {
+  const { x, y, w, h } = info.rect;
+  const side = info.doorSide;
+  const cCoord = info.corridorCoord;
+  let door;
+  let entry;
 
-function buildAdjacencyFromEdges(coords, edgePairs) {
-  const edges = {};
-  Object.keys(coords).forEach(k => { edges[k] = []; });
-  edgePairs.forEach(([u, v]) => {
-    if (!coords[u] || !coords[v]) return;
-    if (!edges[u].includes(v)) edges[u].push(v);
-    if (!edges[v].includes(u)) edges[v].push(u);
-  });
-  return { nodes: coords, edges };
+  if (side === 'top') {
+    door = { x: Math.round((x + w / 2) * 10) / 10, y };
+    entry = { x: door.x, y: cCoord };
+  } else if (side === 'bottom') {
+    door = { x: Math.round((x + w / 2) * 10) / 10, y: y + h };
+    entry = { x: door.x, y: cCoord };
+  } else if (side === 'left') {
+    door = { x, y: Math.round((y + h / 2) * 10) / 10 };
+    entry = { x: cCoord, y: door.y };
+  } else {
+    door = { x: x + w, y: Math.round((y + h / 2) * 10) / 10 };
+    entry = { x: cCoord, y: door.y };
+  }
+
+  if (info.entryOverride) {
+    entry = { x: info.entryOverride[0], y: info.entryOverride[1] };
+  }
+  return { door, entry };
 }
 
-const FLOOR2_EDGE_PAIRS = [
-  ['entrance_rotunda', 'upper_cross_mid'],
-  ['upper_cross_mid', 'rotunda_lobby'],
-  ['rotunda_lobby', 'south_wing_bridge'],
-  ['upper_nw_corner', 'upper_cross_w'],
-  ['upper_cross_w', 'upper_cross_mid'],
-  ['upper_cross_mid', 'upper_cross_e'],
-  ['upper_cross_e', 'upper_ne_corner'],
-  ['upper_cross_w', 'stair_a'],
-  ['upper_cross_e', 'stair_ne'],
-  ['west_corridor_upper', 'lobby_corridor_w'],
-  ['lobby_corridor_w', 'rotunda_lobby'],
-  ['rotunda_lobby', 'lobby_corridor_e'],
-  ['lobby_corridor_e', 'east_corridor_upper'],
-  ['west_cross_corner', 'cross_w_mid'],
-  ['cross_w_mid', 'cross_w_aiml'],
-  ['cross_w_aiml', 'south_wing_bridge'],
-  ['south_wing_bridge', 'cross_e_cse'],
-  ['cross_e_cse', 'cross_e_mid'],
-  ['cross_e_mid', 'east_cross_corner'],
-  ['upper_nw_corner', 'west_corridor_upper'],
-  ['west_corridor_upper', 'stair_w'],
-  ['west_corridor_upper', 'west_corridor_lab'],
-  ['west_corridor_lab', 'west_cross_corner'],
-  ['west_cross_corner', 'west_corridor_mid'],
-  ['west_corridor_mid', 'west_bridge_corner'],
-  ['west_bridge_corner', 'west_corridor_low'],
-  ['west_corridor_low', 'lower_sw_corner'],
-  ['upper_ne_corner', 'east_corridor_upper'],
-  ['east_corridor_upper', 'stair_e'],
-  ['east_corridor_upper', 'east_corridor_309'],
-  ['east_corridor_309', 'east_cross_corner'],
-  ['east_cross_corner', 'east_corridor_mid'],
-  ['east_corridor_mid', 'east_bridge_corner'],
-  ['east_bridge_corner', 'east_corridor_low'],
-  ['east_corridor_low', 'lower_se_corner'],
-  ['west_bridge_corner', 'lower_bridge_mid'],
-  ['lower_bridge_mid', 'east_bridge_corner'],
-  ['lower_bridge_mid', 'bottom_corridor_mid'],
-  ['lower_sw_corner', 'bottom_corridor_w'],
-  ['bottom_corridor_w', 'bottom_corridor_mid'],
-  ['bottom_corridor_mid', 'bottom_corridor_e'],
-  ['bottom_corridor_e', 'lower_se_corner']
-];
+function pointOnOrthoSegment(px, py, x1, y1, x2, y2, tol = 1.5) {
+  if (Math.abs(x1 - x2) <= tol && Math.abs(px - x1) <= tol) {
+    return py >= Math.min(y1, y2) - tol && py <= Math.max(y1, y2) + tol;
+  }
+  if (Math.abs(y1 - y2) <= tol && Math.abs(py - y1) <= tol) {
+    return px >= Math.min(x1, x2) - tol && px <= Math.max(x1, x2) + tol;
+  }
+  return false;
+}
 
-const FLOOR2_GRAPH = buildAdjacencyFromEdges(FLOOR2_NODE_COORDS, FLOOR2_EDGE_PAIRS);
+function rotate180Blueprint(skeletonNodes, roomsRaw, width = 1600, height = 920) {
+  const flip = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
+  const rotNodes = {};
+  Object.entries(skeletonNodes).forEach(([k, v]) => {
+    rotNodes[k] = { ...v, x: width - v.x, y: height - v.y };
+  });
+  const rotRooms = {};
+  Object.entries(roomsRaw).forEach(([k, v]) => {
+    const r = v.rect;
+    const ns = flip[v.doorSide];
+    const nc = (ns === 'left' || ns === 'right') ? (width - v.corridorCoord) : (height - v.corridorCoord);
+    const item = {
+      ...v,
+      rect: { x: width - (r.x + r.w), y: height - (r.y + r.h), w: r.w, h: r.h },
+      doorSide: ns,
+      corridorCoord: nc
+    };
+    if (v.entryOverride) {
+      item.entryOverride = [width - v.entryOverride[0], height - v.entryOverride[1]];
+    }
+    rotRooms[k] = item;
+  });
+  return { skeletonNodes: rotNodes, roomsRaw: rotRooms };
+}
 
-// Structured unverified slots (Rooms 318-339) in one place so you can fill them later
-const FLOOR2_UNVERIFIED_SLOTS = {
-  '318': { room_number: '318', name: 'Room 318 (Unassigned)', department: 'Unassigned', verified: false, node: 'east_corridor_mid', rect: { x: 1047, y: 405, w: 63, h: 44 } },
-  '319': { room_number: '319', name: 'Room 319 (Unassigned)', department: 'Unassigned', verified: false, node: 'east_corridor_mid', rect: { x: 1047, y: 453, w: 63, h: 44 } },
-  '320': { room_number: '320', name: 'Room 320 (Unassigned)', department: 'Unassigned', verified: false, node: 'east_corridor_mid', rect: { x: 1047, y: 501, w: 63, h: 44 } },
-  '321': { room_number: '321', name: 'Room 321 (Unassigned)', department: 'Unassigned', verified: false, node: 'east_bridge_corner', rect: { x: 1047, y: 549, w: 63, h: 48 } },
-  '322': { room_number: '322', name: 'Room 322 (Unassigned)', department: 'Unassigned', verified: false, node: 'east_bridge_corner', rect: { x: 1047, y: 601, w: 63, h: 52 } },
-  '323': { room_number: '323', name: 'Room 323 (Unassigned)', department: 'Unassigned', verified: false, node: 'east_corridor_low', rect: { x: 1047, y: 695, w: 63, h: 56 } },
-  '324': { room_number: '324', name: 'Room 324 (Unassigned)', department: 'Unassigned', verified: false, node: 'east_corridor_low', rect: { x: 1047, y: 755, w: 63, h: 58 } },
-  '325': { room_number: '325', name: 'Room 325 (Unassigned)', department: 'Unassigned', verified: false, node: 'lower_se_corner', rect: { x: 1047, y: 817, w: 63, h: 66 } },
-  '326': { room_number: '326', name: 'Room 326 (Unassigned)', department: 'Unassigned', verified: false, node: 'bottom_corridor_e', rect: { x: 966, y: 908, w: 68, h: 52 } },
-  '327': { room_number: '327', name: 'Room 327 (Unassigned)', department: 'Unassigned', verified: false, node: 'bottom_corridor_e', rect: { x: 894, y: 908, w: 68, h: 52 } },
-  '328': { room_number: '328', name: 'Room 328 (Unassigned)', department: 'Unassigned', verified: false, node: 'bottom_corridor_e', rect: { x: 822, y: 908, w: 68, h: 52 } },
-  '329': { room_number: '329', name: 'Room 329 (Unassigned)', department: 'Unassigned', verified: false, node: 'bottom_corridor_mid', rect: { x: 742, y: 908, w: 76, h: 52 } },
-  '330': { room_number: '330', name: 'Room 330 (Unassigned)', department: 'Unassigned', verified: false, node: 'bottom_corridor_mid', rect: { x: 662, y: 908, w: 76, h: 52 } },
-  '331': { room_number: '331', name: 'Room 331 (Unassigned)', department: 'Unassigned', verified: false, node: 'bottom_corridor_w', rect: { x: 582, y: 908, w: 76, h: 52 } },
-  '332': { room_number: '332', name: 'Room 332 (Unassigned)', department: 'Unassigned', verified: false, node: 'bottom_corridor_w', rect: { x: 506, y: 908, w: 72, h: 52 } },
-  '333': { room_number: '333', name: 'Room 333 (Unassigned)', department: 'Unassigned', verified: false, node: 'bottom_corridor_w', rect: { x: 432, y: 908, w: 70, h: 52 } },
-  '334': { room_number: '334', name: 'Room 334 (Unassigned)', department: 'Unassigned', verified: false, node: 'lower_sw_corner', rect: { x: 356, y: 908, w: 72, h: 52 } },
-  '335': { room_number: '335', name: 'Room 335 (Unassigned)', department: 'Unassigned', verified: false, node: 'west_corridor_low', rect: { x: 290, y: 817, w: 63, h: 66 } },
-  '336': { room_number: '336', name: 'Room 336 (Unassigned)', department: 'Unassigned', verified: false, node: 'west_corridor_low', rect: { x: 290, y: 755, w: 63, h: 58 } },
-  '337': { room_number: '337', name: 'Room 337 (Unassigned)', department: 'Unassigned', verified: false, node: 'west_bridge_corner', rect: { x: 290, y: 695, w: 63, h: 56 } },
-  '338': { room_number: '338', name: 'Room 338 (Unassigned)', department: 'Unassigned', verified: false, node: 'west_corridor_mid', rect: { x: 290, y: 584, w: 63, h: 80 } },
-  '339': { room_number: '339', name: 'Room 339 (Unassigned)', department: 'Unassigned', verified: false, node: 'west_corridor_mid', rect: { x: 290, y: 405, w: 63, h: 74 } }
+function buildFloorWithRoomEntries(skeletonNodes, skeletonSegments, roomsRaw) {
+  const rotated = rotate180Blueprint(skeletonNodes, roomsRaw);
+  skeletonNodes = rotated.skeletonNodes;
+  roomsRaw = rotated.roomsRaw;
+  const coords = {};
+  Object.entries(skeletonNodes).forEach(([k, v]) => { coords[k] = { ...v }; });
+  const rooms = {};
+
+  Object.entries(roomsRaw).forEach(([roomNum, raw]) => {
+    const { door, entry } = computeDoorAndEntry(raw);
+    const entryId = `entry_${roomNum}`;
+    coords[entryId] = {
+      x: entry.x,
+      y: entry.y,
+      type: 'room_entry',
+      room: roomNum,
+      label: `Room ${roomNum} doorway`
+    };
+    rooms[roomNum] = {
+      ...raw,
+      room_number: roomNum,
+      node: entryId,
+      door,
+      entry
+    };
+  });
+
+  const edges = {};
+  Object.keys(coords).forEach(k => { edges[k] = []; });
+
+  skeletonSegments.forEach(([u, v]) => {
+    if (!coords[u] || !coords[v]) return;
+    const x1 = coords[u].x;
+    const y1 = coords[u].y;
+    const x2 = coords[v].x;
+    const y2 = coords[v].y;
+    const onSeg = [];
+
+    Object.entries(coords).forEach(([nid, c]) => {
+      if (pointOnOrthoSegment(c.x, c.y, x1, y1, x2, y2)) {
+        onSeg.push({ proj: Math.hypot(c.x - x1, c.y - y1), nid });
+      }
+    });
+
+    onSeg.sort((a, b) => a.proj - b.proj);
+    for (let i = 0; i < onSeg.length - 1; i++) {
+      const a = onSeg[i].nid;
+      const b = onSeg[i + 1].nid;
+      if (a === b) continue;
+      if (!edges[a].includes(b)) edges[a].push(b);
+      if (!edges[b].includes(a)) edges[b].push(a);
+    }
+  });
+
+  return { graph: { nodes: coords, edges }, rooms, coords };
+}
+
+// ── Second Floor (Floor 2) Horizontal Blueprint (1600x920) ──
+const FLOOR2_SKELETON_NODES = {
+  entrance_rotunda: { x: 115, y: 460, type: 'entry', label: 'Main Entrance Rotunda' },
+  front_gallery_top_ext: { x: 185, y: 95, type: 'hall', label: 'Front-Top Corridor' },
+  nw_corner: { x: 185, y: 145, type: 'hall', label: 'Top-Left Corridor Corner' },
+  front_gallery_top: { x: 185, y: 294, type: 'hall', label: 'Front Upper Gallery' },
+  front_gallery_mid: { x: 185, y: 460, type: 'hall', label: 'Entrance Rotunda Gallery' },
+  front_gallery_bot: { x: 185, y: 626, type: 'hall', label: 'Front Lower Gallery' },
+  sw_corner: { x: 185, y: 775, type: 'hall', label: 'Bottom-Left Corridor Corner' },
+  front_gallery_bot_ext: { x: 185, y: 825, type: 'hall', label: 'Front-Bottom Corridor' },
+  stair_top_front: { x: 235, y: 294, type: 'stairwell', label: 'Top-Front Staircase' },
+  stair_a: { x: 235, y: 626, type: 'stairwell', label: 'Stair-A (Bottom-Front)' },
+  top_rotunda_cross: { x: 340, y: 145, type: 'hall', label: 'Top Wing Rotunda Junction' },
+  rotunda_lobby: { x: 340, y: 460, type: 'hall', label: 'Central Circular Lobby' },
+  bot_rotunda_cross: { x: 340, y: 775, type: 'hall', label: 'Bottom Wing Rotunda Junction' },
+  top_cross_ext: { x: 530, y: 79, type: 'hall', label: 'Library Bay Corridor' },
+  top_cross_junction: { x: 530, y: 145, type: 'hall', label: 'Top Wing Cross Junction' },
+  south_wing_bridge: { x: 530, y: 460, type: 'hall', label: 'South Wing Connector' },
+  bot_cross_junction: { x: 530, y: 775, type: 'hall', label: 'Bottom Wing Cross Junction' },
+  top_bridge_junction: { x: 1060, y: 145, type: 'hall', label: 'Top Mid-Bridge Junction' },
+  lower_bridge_mid: { x: 1060, y: 460, type: 'hall', label: 'Mid-Building Connector' },
+  bot_bridge_junction: { x: 1060, y: 775, type: 'hall', label: 'Bottom Mid-Bridge Junction' },
+  ne_top_ext: { x: 1445, y: 106, type: 'hall', label: 'North-Top Wing End' },
+  ne_corner: { x: 1445, y: 145, type: 'hall', label: 'Top-Right North Wing Corner' },
+  north_wing_mid: { x: 1445, y: 460, type: 'hall', label: 'North Wing Center Corridor' },
+  se_corner: { x: 1445, y: 775, type: 'hall', label: 'Bottom-Right North Wing Corner' },
+  se_bot_ext: { x: 1445, y: 814, type: 'hall', label: 'North-Bottom Wing End' }
 };
 
-// Complete 55-room Second Floor Dataset (13 verified + 20 blueprint rooms + 22 unassigned slots)
-const FLOOR2_ROOMS = {
+const FLOOR2_SKELETON_SEGMENTS = [
+  ['entrance_rotunda', 'front_gallery_mid'],
+  ['front_gallery_mid', 'rotunda_lobby'],
+  ['rotunda_lobby', 'south_wing_bridge'],
+  ['front_gallery_top_ext', 'front_gallery_bot_ext'],
+  ['front_gallery_top', 'stair_top_front'],
+  ['front_gallery_bot', 'stair_a'],
+  ['nw_corner', 'ne_corner'],
+  ['sw_corner', 'se_corner'],
+  ['top_rotunda_cross', 'bot_rotunda_cross'],
+  ['top_cross_ext', 'bot_cross_junction'],
+  ['top_bridge_junction', 'bot_bridge_junction'],
+  ['lower_bridge_mid', 'north_wing_mid'],
+  ['ne_top_ext', 'se_bot_ext']
+];
+
+// Unverified remaining room slots (318-339) grouped cleanly in one place for easy future updates
+const FLOOR2_UNVERIFIED_RAW = {
+  '318': { name: 'Room 318 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 620, y: 64, w: 78, h: 62 }, doorSide: 'bottom', corridorCoord: 145 },
+  '319': { name: 'Room 319 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 702, y: 64, w: 78, h: 62 }, doorSide: 'bottom', corridorCoord: 145 },
+  '320': { name: 'Room 320 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 784, y: 64, w: 78, h: 62 }, doorSide: 'bottom', corridorCoord: 145 },
+  '321': { name: 'Room 321 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 866, y: 64, w: 84, h: 62 }, doorSide: 'bottom', corridorCoord: 145 },
+  '322': { name: 'Room 322 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 954, y: 64, w: 86, h: 62 }, doorSide: 'bottom', corridorCoord: 145 },
+  '323': { name: 'Room 323 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 1080, y: 64, w: 110, h: 62 }, doorSide: 'bottom', corridorCoord: 145 },
+  '324': { name: 'Room 324 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 1194, y: 64, w: 112, h: 62 }, doorSide: 'bottom', corridorCoord: 145 },
+  '325': { name: 'Room 325 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 1310, y: 64, w: 115, h: 62 }, doorSide: 'bottom', corridorCoord: 145 },
+  '326': { name: 'Room 326 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 1464, y: 64, w: 60, h: 84 }, doorSide: 'left', corridorCoord: 1445 },
+  '327': { name: 'Room 327 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 1464, y: 152, w: 60, h: 84 }, doorSide: 'left', corridorCoord: 1445 },
+  '328': { name: 'Room 328 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 1464, y: 240, w: 60, h: 84 }, doorSide: 'left', corridorCoord: 1445 },
+  '329': { name: 'Room 329 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 1464, y: 328, w: 60, h: 86 }, doorSide: 'left', corridorCoord: 1445 },
+  '330': { name: 'Room 330 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 1464, y: 418, w: 60, h: 84 }, doorSide: 'left', corridorCoord: 1445 },
+  '331': { name: 'Room 331 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 1464, y: 506, w: 60, h: 86 }, doorSide: 'left', corridorCoord: 1445 },
+  '332': { name: 'Room 332 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 1464, y: 596, w: 60, h: 84 }, doorSide: 'left', corridorCoord: 1445 },
+  '333': { name: 'Room 333 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 1464, y: 684, w: 60, h: 84 }, doorSide: 'left', corridorCoord: 1445 },
+  '334': { name: 'Room 334 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 1464, y: 772, w: 60, h: 84 }, doorSide: 'left', corridorCoord: 1445 },
+  '335': { name: 'Room 335 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 1310, y: 794, w: 115, h: 62 }, doorSide: 'top', corridorCoord: 775 },
+  '336': { name: 'Room 336 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 1194, y: 794, w: 112, h: 62 }, doorSide: 'top', corridorCoord: 775 },
+  '337': { name: 'Room 337 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 1080, y: 794, w: 110, h: 62 }, doorSide: 'top', corridorCoord: 775 },
+  '338': { name: 'Room 338 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 840, y: 794, w: 200, h: 62 }, doorSide: 'top', corridorCoord: 775 },
+  '339': { name: 'Room 339 (Unassigned)', department: 'Unassigned', verified: false, rect: { x: 620, y: 794, w: 214, h: 62 }, doorSide: 'top', corridorCoord: 775 }
+};
+
+const FLOOR2_ROOMS_RAW = {
   // Verified Second Floor Rooms (13)
-  '316': { room_number: '316', name: 'CSE HOD Room', department: 'CSE', verified: true, node: 'cross_e_cse', rect: { x: 852, y: 295, w: 58, h: 36 }, directions: 'Inner Right Cross-Corridor, north side' },
-  '317': { room_number: '317', name: 'CSE & AIML Staff Room', department: 'CSE / AIML', verified: true, node: 'cross_e_mid', rect: { x: 913, y: 295, w: 62, h: 36 }, directions: 'Adjacent to CSE HOD Room 316' },
-  '310': { room_number: '310', name: 'CSE & AIML Staff Room', department: 'CSE / AIML', verified: true, node: 'east_cross_corner', rect: { x: 1047, y: 297, w: 30, h: 35 }, directions: 'Right Wing corner, inner bay' },
-  '311': { room_number: '311', name: 'CSE Library', department: 'CSE', verified: true, node: 'east_cross_corner', rect: { x: 1079, y: 297, w: 31, h: 35 }, directions: 'Right Wing corner, outer bay beside 310' },
-  '312': { room_number: '312', name: 'CSE & AIML Staff Room', department: 'CSE / AIML', verified: true, node: 'east_cross_corner', rect: { x: 1047, y: 348, w: 63, h: 46 }, directions: 'Right Wing south of cross-corridor' },
-  '313': { room_number: '313', name: 'CSE & AIML Staff Room', department: 'CSE / AIML', verified: true, node: 'cross_e_mid', rect: { x: 938, y: 348, w: 37, h: 36 }, directions: 'Inner Right Cross-Corridor, courtyard side' },
-  '314': { room_number: '314', name: 'CSE Office Room', department: 'CSE', verified: true, node: 'cross_e_mid', rect: { x: 894, y: 348, w: 42, h: 36 }, directions: 'Between Rooms 313 and 315' },
-  '344': { room_number: '344', name: 'AIML HOD Room', department: 'AIML', verified: true, node: 'cross_w_aiml', rect: { x: 497, y: 295, w: 51, h: 36 }, directions: 'Inner Left Cross-Corridor near South Wing' },
-  '345': { room_number: '345', name: 'NSS Co-ordinator Room', department: 'Common', verified: true, node: 'cross_w_aiml', rect: { x: 497, y: 348, w: 51, h: 36 }, directions: 'Opposite AIML HOD Room 344' },
-  '342': { room_number: '342', name: 'Physics HOD Room', department: 'Physics', verified: true, node: 'west_cross_corner', rect: { x: 290, y: 297, w: 63, h: 35 }, directions: 'Left Wing above cross-corridor junction' },
-  '340': { room_number: '340', name: 'Physics Staff Room', department: 'Physics', verified: true, node: 'west_cross_corner', rect: { x: 290, y: 348, w: 63, h: 46 }, directions: 'Left Wing below cross-corridor junction' },
-  '348': { room_number: '348', name: 'Physics Lab 1', department: 'Physics', verified: true, node: 'west_corridor_lab', rect: { x: 290, y: 247, w: 63, h: 48 }, directions: 'Left Wing corridor north of Room 342' },
-  '350': { room_number: '350', name: 'Physics Lab 2', department: 'Physics', verified: true, node: 'west_corridor_upper', rect: { x: 290, y: 164, w: 40, h: 80 }, directions: 'Left Wing outer bay beside Stairs' },
+  '316': { name: 'CSE HOD Room', department: 'CSE', verified: true, rect: { x: 465, y: 267, w: 49, h: 68 }, doorSide: 'right', corridorCoord: 530, directions: 'Top Cross-Corridor, inner wing' },
+  '317': { name: 'CSE & AIML Staff Room', department: 'CSE / AIML', verified: true, rect: { x: 465, y: 195, w: 49, h: 68 }, doorSide: 'right', corridorCoord: 530, directions: 'Adjacent to CSE HOD Room 316' },
+  '310': { name: 'CSE & AIML Staff Room', department: 'CSE / AIML', verified: true, rect: { x: 466, y: 96, w: 48, h: 30 }, doorSide: 'bottom', corridorCoord: 145, directions: 'Top Wing corner beside 311' },
+  '311': { name: 'CSE Library', department: 'CSE', verified: true, rect: { x: 466, y: 64, w: 48, h: 30 }, doorSide: 'right', corridorCoord: 530, directions: 'Top Wing outer bay beside 310' },
+  '312': { name: 'CSE & AIML Staff Room', department: 'CSE / AIML', verified: true, rect: { x: 546, y: 64, w: 68, h: 62 }, doorSide: 'bottom', corridorCoord: 145, directions: 'Top Wing past cross junction' },
+  '313': { name: 'CSE & AIML Staff Room', department: 'CSE / AIML', verified: true, rect: { x: 546, y: 185, w: 48, h: 52 }, doorSide: 'left', corridorCoord: 530, directions: 'Cross-Corridor, courtyard side' },
+  '314': { name: 'CSE Office Room', department: 'CSE', verified: true, rect: { x: 546, y: 241, w: 48, h: 52 }, doorSide: 'left', corridorCoord: 530, directions: 'Between Rooms 313 and 315' },
+  '344': { name: 'AIML HOD Room', department: 'AIML', verified: true, rect: { x: 465, y: 585, w: 49, h: 64 }, doorSide: 'right', corridorCoord: 530, directions: 'Lower Cross-Corridor near South Wing' },
+  '345': { name: 'NSS Co-ordinator Room', department: 'Common', verified: true, rect: { x: 546, y: 571, w: 48, h: 52 }, doorSide: 'left', corridorCoord: 530, directions: 'Opposite AIML HOD Room 344' },
+  '342': { name: 'Physics HOD Room', department: 'Physics', verified: true, rect: { x: 448, y: 794, w: 66, h: 62 }, doorSide: 'top', corridorCoord: 775, directions: 'Bottom Wing before cross junction' },
+  '340': { name: 'Physics Staff Room', department: 'Physics', verified: true, rect: { x: 546, y: 794, w: 68, h: 62 }, doorSide: 'top', corridorCoord: 775, directions: 'Bottom Wing past cross junction' },
+  '348': { name: 'Physics Lab 1', department: 'Physics', verified: true, rect: { x: 358, y: 794, w: 86, h: 62 }, doorSide: 'top', corridorCoord: 775, directions: 'Bottom Wing beside Physics HOD Room' },
+  '350': { name: 'Physics Lab 2', department: 'Physics', verified: true, rect: { x: 262, y: 824, w: 90, h: 32 }, doorSide: 'top', corridorCoord: 775, entryOverride: [354, 775], directions: 'Bottom Wing outer bay beside Stairs' },
 
-  // Other Visible Numbered Rooms from Blueprint (20)
-  '301': { room_number: '301', name: 'Classroom 301', department: 'Academic', verified: false, node: 'upper_cross_e', rect: { x: 895, y: 55, w: 48, h: 46 } },
-  '302': { room_number: '302', name: 'Classroom 302', department: 'Academic', verified: false, node: 'upper_cross_e', rect: { x: 946, y: 55, w: 48, h: 46 } },
-  '303': { room_number: '303', name: 'Staff / Utility Space 303', department: 'Academic', verified: false, node: 'upper_cross_e', rect: { x: 952, y: 127, w: 58, h: 46 } },
-  '304': { room_number: '304', name: 'Classroom 304', department: 'Academic', verified: false, node: 'upper_ne_corner', rect: { x: 997, y: 55, w: 52, h: 46 } },
-  '305': { room_number: '305', name: 'Corner Hall 305', department: 'Academic', verified: false, node: 'upper_ne_corner', rect: { x: 1052, y: 55, w: 58, h: 46 } },
-  '306': { room_number: '306', name: 'Classroom 306', department: 'Academic', verified: false, node: 'upper_ne_corner', rect: { x: 1047, y: 127, w: 63, h: 34 } },
-  '307': { room_number: '307', name: 'Classroom 307', department: 'Academic', verified: false, node: 'east_corridor_upper', rect: { x: 1047, y: 164, w: 63, h: 48 } },
-  '308': { room_number: '308', name: 'Room 308 (Near Stairs)', department: 'Academic', verified: false, node: 'east_corridor_upper', rect: { x: 1047, y: 215, w: 28, h: 38 } },
-  '309': { room_number: '309', name: 'Classroom 309', department: 'Academic', verified: false, node: 'east_corridor_309', rect: { x: 1047, y: 256, w: 63, h: 38 } },
-  '315': { room_number: '315', name: 'Room 315', department: 'CSE', verified: false, node: 'cross_e_cse', rect: { x: 852, y: 348, w: 40, h: 36 } },
-  '343': { room_number: '343', name: 'Room 343', department: 'AIML', verified: false, node: 'cross_w_mid', rect: { x: 390, y: 295, w: 104, h: 36 } },
-  '346': { room_number: '346', name: 'Room 346', department: 'Common', verified: false, node: 'cross_w_mid', rect: { x: 443, y: 348, w: 51, h: 36 } },
-  '347': { room_number: '347', name: 'Room 347', department: 'Physics', verified: false, node: 'cross_w_mid', rect: { x: 390, y: 348, w: 50, h: 36 } },
-  '349': { room_number: '349', name: 'Room 349 (Near Stairs)', department: 'Physics', verified: false, node: 'west_corridor_upper', rect: { x: 332, y: 220, w: 21, h: 25 } },
-  '351': { room_number: '351', name: 'Room 351', department: 'Physics', verified: false, node: 'upper_nw_corner', rect: { x: 290, y: 127, w: 63, h: 34 } },
-  '352': { room_number: '352', name: 'Corner Room 352', department: 'Academic', verified: false, node: 'upper_nw_corner', rect: { x: 290, y: 55, w: 50, h: 46 } },
-  '353': { room_number: '353', name: 'Classroom 353', department: 'Academic', verified: false, node: 'upper_nw_corner', rect: { x: 343, y: 55, w: 46, h: 46 } },
-  '354': { room_number: '354', name: 'Classroom 354', department: 'Academic', verified: false, node: 'upper_cross_w', rect: { x: 392, y: 55, w: 52, h: 46 } },
-  '355': { room_number: '355', name: 'Classroom 355', department: 'Academic', verified: false, node: 'upper_cross_w', rect: { x: 447, y: 55, w: 58, h: 46 } },
-  '356': { room_number: '356', name: 'Room 356 (Near Stair-A)', department: 'Academic', verified: false, node: 'upper_cross_w', rect: { x: 390, y: 127, w: 58, h: 46 } },
-
-  // Unverified Remaining Slots (22)
-  ...FLOOR2_UNVERIFIED_SLOTS
+  // Other Visible Numbered Rooms from Sheet (20)
+  '301': { name: 'Classroom 301', department: 'Academic', verified: false, rect: { x: 98, y: 262, w: 66, h: 64 }, doorSide: 'right', corridorCoord: 185 },
+  '302': { name: 'Classroom 302', department: 'Academic', verified: false, rect: { x: 98, y: 196, w: 66, h: 62 }, doorSide: 'right', corridorCoord: 185 },
+  '303': { name: 'Staff / Utility Space 303', department: 'Academic', verified: false, rect: { x: 204, y: 196, w: 62, h: 62 }, doorSide: 'left', corridorCoord: 185, entryOverride: [185, 244] },
+  '304': { name: 'Classroom 304', department: 'Academic', verified: false, rect: { x: 98, y: 130, w: 66, h: 62 }, doorSide: 'right', corridorCoord: 185 },
+  '305': { name: 'Corner Hall 305', department: 'Academic', verified: false, rect: { x: 98, y: 64, w: 66, h: 62 }, doorSide: 'right', corridorCoord: 185 },
+  '306': { name: 'Classroom 306', department: 'Academic', verified: false, rect: { x: 204, y: 64, w: 54, h: 62 }, doorSide: 'bottom', corridorCoord: 145 },
+  '307': { name: 'Classroom 307', department: 'Academic', verified: false, rect: { x: 262, y: 64, w: 80, h: 62 }, doorSide: 'bottom', corridorCoord: 145 },
+  '308': { name: 'Room 308 (Near Stairs)', department: 'Academic', verified: false, rect: { x: 346, y: 96, w: 58, h: 30 }, doorSide: 'bottom', corridorCoord: 145 },
+  '309': { name: 'Classroom 309', department: 'Academic', verified: false, rect: { x: 408, y: 64, w: 54, h: 62 }, doorSide: 'bottom', corridorCoord: 145 },
+  '315': { name: 'Room 315', department: 'CSE', verified: false, rect: { x: 546, y: 297, w: 48, h: 52 }, doorSide: 'left', corridorCoord: 530 },
+  '343': { name: 'Room 343', department: 'AIML', verified: false, rect: { x: 465, y: 653, w: 49, h: 86 }, doorSide: 'right', corridorCoord: 530 },
+  '346': { name: 'Room 346', department: 'Common', verified: false, rect: { x: 546, y: 627, w: 48, h: 52 }, doorSide: 'left', corridorCoord: 530 },
+  '347': { name: 'Room 347', department: 'Physics', verified: false, rect: { x: 546, y: 683, w: 48, h: 52 }, doorSide: 'left', corridorCoord: 530 },
+  '349': { name: 'Room 349 (Near Stairs)', department: 'Physics', verified: false, rect: { x: 326, y: 794, w: 26, h: 28 }, doorSide: 'top', corridorCoord: 775 },
+  '351': { name: 'Room 351', department: 'Physics', verified: false, rect: { x: 204, y: 794, w: 54, h: 62 }, doorSide: 'top', corridorCoord: 775 },
+  '352': { name: 'Corner Room 352', department: 'Academic', verified: false, rect: { x: 98, y: 794, w: 66, h: 62 }, doorSide: 'right', corridorCoord: 185 },
+  '353': { name: 'Classroom 353', department: 'Academic', verified: false, rect: { x: 98, y: 728, w: 66, h: 62 }, doorSide: 'right', corridorCoord: 185 },
+  '354': { name: 'Classroom 354', department: 'Academic', verified: false, rect: { x: 98, y: 662, w: 66, h: 62 }, doorSide: 'right', corridorCoord: 185 },
+  '355': { name: 'Classroom 355', department: 'Academic', verified: false, rect: { x: 98, y: 594, w: 66, h: 64 }, doorSide: 'right', corridorCoord: 185 },
+  '356': { name: 'Room 356 (Near Stair-A)', department: 'Academic', verified: false, rect: { x: 204, y: 662, w: 62, h: 62 }, doorSide: 'left', corridorCoord: 185, entryOverride: [185, 706] },
+  ...FLOOR2_UNVERIFIED_RAW
 };
 
-// Ground Floor (Floor 0) Dataset — Full Blueprint Coordinates
-const FLOOR0_NODE_COORDS = {
-  entrance_rotunda: { x: 700, y: 75, type: 'entry', label: 'Main Entrance Portico' },
-  upper_cross_mid: { x: 700, y: 115, type: 'hall', label: 'Upper Foyer Gallery' },
-  upper_cross_w: { x: 475, y: 115, type: 'hall', label: 'Upper Left Wing Corridor' },
-  upper_nw_corner: { x: 365, y: 115, type: 'hall', label: 'NW Corner Corridor' },
-  upper_cross_e: { x: 925, y: 115, type: 'hall', label: 'Upper Right Wing Corridor' },
-  upper_ne_corner: { x: 1035, y: 115, type: 'hall', label: 'NE Corner Corridor' },
-  stair_g1: { x: 475, y: 152, type: 'stairwell', label: 'Ground Stair-A (West)' },
-  stair_g2: { x: 925, y: 152, type: 'stairwell', label: 'Ground Stair-B (East)' },
-  rotunda_lobby: { x: 700, y: 215, type: 'hall', label: 'Central Visitor Lobby' },
-  lobby_corridor_w: { x: 520, y: 215, type: 'hall', label: 'West Lobby Corridor' },
-  lobby_corridor_e: { x: 880, y: 215, type: 'hall', label: 'East Lobby Corridor' },
-  west_corridor_upper: { x: 365, y: 215, type: 'hall', label: 'West Wing Upper Corridor' },
-  west_cross_corner: { x: 365, y: 340, type: 'hall', label: 'West Wing Cross Junction' },
-  east_corridor_upper: { x: 1035, y: 215, type: 'hall', label: 'East Wing Upper Corridor' },
-  east_cross_corner: { x: 1035, y: 340, type: 'hall', label: 'East Wing Cross Junction' },
-  south_wing_bridge: { x: 700, y: 340, type: 'hall', label: 'South Wing Connector' },
-  cross_w_mid: { x: 475, y: 340, type: 'hall', label: 'Board Room Corridor' },
-  cross_e_mid: { x: 915, y: 340, type: 'hall', label: 'ECE Wing Corridor' },
-  west_corridor_mid: { x: 365, y: 530, type: 'hall', label: 'West Courtyard Corridor' },
-  east_corridor_mid: { x: 1035, y: 530, type: 'hall', label: 'East Courtyard Corridor' }
+const FLOOR2_BUILT = buildFloorWithRoomEntries(FLOOR2_SKELETON_NODES, FLOOR2_SKELETON_SEGMENTS, FLOOR2_ROOMS_RAW);
+const FLOOR2_GRAPH = FLOOR2_BUILT.graph;
+const FLOOR2_ROOMS = FLOOR2_BUILT.rooms;
+const FLOOR2_NODE_COORDS = FLOOR2_BUILT.coords;
+
+// ── Ground Floor (Floor 0) Horizontal Blueprint ──
+const FLOOR0_SKELETON_NODES = {
+  entrance_rotunda: { x: 115, y: 460, type: 'entry', label: 'Main Entrance Portico' },
+  nw_corner: { x: 185, y: 145, type: 'hall', label: 'Top-Left Corridor Corner' },
+  front_gallery_top: { x: 185, y: 294, type: 'hall', label: 'Front Upper Gallery' },
+  front_gallery_mid: { x: 185, y: 460, type: 'hall', label: 'Main Entrance Gallery' },
+  front_gallery_bot: { x: 185, y: 626, type: 'hall', label: 'Front Lower Gallery' },
+  sw_corner: { x: 185, y: 775, type: 'hall', label: 'Bottom-Left Corridor Corner' },
+  stair_g1: { x: 235, y: 294, type: 'stairwell', label: 'Ground Stair-A (Top)' },
+  stair_g2: { x: 235, y: 626, type: 'stairwell', label: 'Ground Stair-B (Bottom)' },
+  top_rotunda_cross: { x: 340, y: 145, type: 'hall', label: 'Top Lobby Junction' },
+  rotunda_lobby: { x: 340, y: 460, type: 'hall', label: 'Central Visitor Lobby' },
+  bot_rotunda_cross: { x: 340, y: 775, type: 'hall', label: 'Bottom Lobby Junction' },
+  top_cross_junction: { x: 530, y: 145, type: 'hall', label: 'Top Wing Cross Junction' },
+  south_wing_bridge: { x: 530, y: 460, type: 'hall', label: 'South Wing Connector' },
+  bot_cross_junction: { x: 530, y: 775, type: 'hall', label: 'Bottom Wing Cross Junction' },
+  top_mid_wing: { x: 980, y: 145, type: 'hall', label: 'Top East Wing End' },
+  bot_mid_wing: { x: 980, y: 775, type: 'hall', label: 'Bottom East Wing End' }
 };
 
-const FLOOR0_EDGE_PAIRS = [
-  ['entrance_rotunda', 'upper_cross_mid'],
-  ['upper_cross_mid', 'rotunda_lobby'],
+const FLOOR0_SKELETON_SEGMENTS = [
+  ['entrance_rotunda', 'front_gallery_mid'],
+  ['front_gallery_mid', 'rotunda_lobby'],
   ['rotunda_lobby', 'south_wing_bridge'],
-  ['upper_nw_corner', 'upper_cross_w'],
-  ['upper_cross_w', 'upper_cross_mid'],
-  ['upper_cross_mid', 'upper_cross_e'],
-  ['upper_cross_e', 'upper_ne_corner'],
-  ['upper_cross_w', 'stair_g1'],
-  ['upper_cross_e', 'stair_g2'],
-  ['west_corridor_upper', 'lobby_corridor_w'],
-  ['lobby_corridor_w', 'rotunda_lobby'],
-  ['rotunda_lobby', 'lobby_corridor_e'],
-  ['lobby_corridor_e', 'east_corridor_upper'],
-  ['upper_nw_corner', 'west_corridor_upper'],
-  ['west_corridor_upper', 'west_cross_corner'],
-  ['west_cross_corner', 'west_corridor_mid'],
-  ['upper_ne_corner', 'east_corridor_upper'],
-  ['east_corridor_upper', 'east_cross_corner'],
-  ['east_cross_corner', 'east_corridor_mid'],
-  ['west_cross_corner', 'cross_w_mid'],
-  ['cross_w_mid', 'south_wing_bridge'],
-  ['south_wing_bridge', 'cross_e_mid'],
-  ['cross_e_mid', 'east_cross_corner']
+  ['nw_corner', 'sw_corner'],
+  ['front_gallery_top', 'stair_g1'],
+  ['front_gallery_bot', 'stair_g2'],
+  ['nw_corner', 'top_mid_wing'],
+  ['sw_corner', 'bot_mid_wing'],
+  ['top_rotunda_cross', 'bot_rotunda_cross'],
+  ['top_cross_junction', 'bot_cross_junction'],
+  ['top_mid_wing', 'bot_mid_wing']
 ];
 
-const FLOOR0_GRAPH = buildAdjacencyFromEdges(FLOOR0_NODE_COORDS, FLOOR0_EDGE_PAIRS);
-
-const FLOOR0_ROOMS = {
-  '101': { room_number: '101', name: "Principal's Office & Chamber", department: 'Admin', verified: true, node: 'upper_cross_e', rect: { x: 895, y: 55, w: 98, h: 46 } },
-  '102': { room_number: '102', name: 'Main Foyer & Helpdesk', department: 'Admin', verified: true, node: 'rotunda_lobby', rect: { x: 640, y: 170, w: 120, h: 32 } },
-  '103': { room_number: '103', name: 'Accounts & Student Section', department: 'Admin', verified: true, node: 'east_corridor_upper', rect: { x: 1047, y: 164, w: 63, h: 86 } },
-  '105': { room_number: '105', name: 'Examination Section', department: 'Admin', verified: true, node: 'east_cross_corner', rect: { x: 1047, y: 297, w: 63, h: 95 } },
-  '108': { room_number: '108', name: 'Student Welfare Officer (SWO)', department: 'Admin', verified: true, node: 'upper_cross_w', rect: { x: 392, y: 55, w: 113, h: 46 } },
-  '110': { room_number: '110', name: 'Faculty Board & Conference Hall', department: 'Admin', verified: true, node: 'cross_w_mid', rect: { x: 390, y: 295, w: 158, h: 36 } },
-  '112': { room_number: '112', name: 'ECE HOD Chamber', department: 'ECE', verified: true, node: 'cross_e_mid', rect: { x: 852, y: 295, w: 123, h: 36 } },
-  '115': { room_number: '115', name: 'Analog & Digital Electronics Lab', department: 'ECE', verified: true, node: 'east_corridor_mid', rect: { x: 1047, y: 425, w: 63, h: 120 } },
-  '118': { room_number: '118', name: 'Microcontroller & Embedded Lab', department: 'ECE', verified: false, node: 'west_corridor_mid', rect: { x: 290, y: 425, w: 63, h: 120 } }
+const FLOOR0_ROOMS_RAW = {
+  '101': { name: "Principal's Office & Chamber", department: 'Admin', verified: true, rect: { x: 210, y: 64, w: 110, h: 62 }, doorSide: 'bottom', corridorCoord: 145 },
+  '102': { name: 'Main Foyer & Helpdesk', department: 'Admin', verified: true, rect: { x: 225, y: 395, w: 90, h: 46 }, doorSide: 'bottom', corridorCoord: 460 },
+  '103': { name: 'Accounts & Student Section', department: 'Admin', verified: true, rect: { x: 360, y: 64, w: 145, h: 62 }, doorSide: 'bottom', corridorCoord: 145 },
+  '105': { name: 'Examination Section', department: 'Admin', verified: true, rect: { x: 550, y: 64, w: 140, h: 62 }, doorSide: 'bottom', corridorCoord: 145 },
+  '108': { name: 'Student Welfare Officer (SWO)', department: 'Admin', verified: true, rect: { x: 210, y: 794, w: 130, h: 62 }, doorSide: 'top', corridorCoord: 775 },
+  '110': { name: 'Faculty Board & Conference Hall', department: 'Admin', verified: true, rect: { x: 360, y: 794, w: 150, h: 62 }, doorSide: 'top', corridorCoord: 775 },
+  '112': { name: 'ECE HOD Chamber', department: 'ECE', verified: true, rect: { x: 462, y: 230, w: 52, h: 95 }, doorSide: 'right', corridorCoord: 530 },
+  '115': { name: 'Analog & Digital Electronics Lab', department: 'ECE', verified: true, rect: { x: 710, y: 64, w: 190, h: 62 }, doorSide: 'bottom', corridorCoord: 145 },
+  '118': { name: 'Microcontroller & Embedded Lab', department: 'ECE', verified: false, rect: { x: 550, y: 794, w: 190, h: 62 }, doorSide: 'top', corridorCoord: 775 }
 };
 
-// First Floor (Floor 1) Dataset — Full Blueprint Coordinates
-const FLOOR1_NODE_COORDS = {
-  ...FLOOR0_NODE_COORDS,
-  entrance_rotunda: { x: 700, y: 75, type: 'entry', label: 'First Floor Central Landing' },
-  stair_g1: { x: 475, y: 152, type: 'stairwell', label: 'First Floor Stair-A (West)' },
-  stair_g2: { x: 925, y: 152, type: 'stairwell', label: 'First Floor Stair-B (East)' }
+const FLOOR0_BUILT = buildFloorWithRoomEntries(FLOOR0_SKELETON_NODES, FLOOR0_SKELETON_SEGMENTS, FLOOR0_ROOMS_RAW);
+const FLOOR0_GRAPH = FLOOR0_BUILT.graph;
+const FLOOR0_ROOMS = FLOOR0_BUILT.rooms;
+const FLOOR0_NODE_COORDS = FLOOR0_BUILT.coords;
+
+// ── First Floor (Floor 1) Horizontal Blueprint ──
+const FLOOR1_SKELETON_NODES = {
+  ...FLOOR0_SKELETON_NODES,
+  entrance_rotunda: { x: 115, y: 460, type: 'entry', label: 'First Floor Central Landing' },
+  stair_g1: { x: 235, y: 294, type: 'stairwell', label: 'First Floor Stair-A (Top)' },
+  stair_g2: { x: 235, y: 626, type: 'stairwell', label: 'First Floor Stair-B (Bottom)' }
 };
 
-const FLOOR1_GRAPH = buildAdjacencyFromEdges(FLOOR1_NODE_COORDS, FLOOR0_EDGE_PAIRS);
-
-const FLOOR1_ROOMS = {
-  '201': { room_number: '201', name: 'Training & Placement Cell (TPC)', department: 'Admin', verified: true, node: 'upper_cross_e', rect: { x: 895, y: 55, w: 110, h: 46 } },
-  '204': { room_number: '204', name: 'Central Server & Network Centre', department: 'Admin', verified: true, node: 'east_corridor_upper', rect: { x: 1047, y: 164, w: 63, h: 86 } },
-  '206': { room_number: '206', name: 'Chemistry Dept HOD & Staff', department: 'Chemistry', verified: true, node: 'west_corridor_upper', rect: { x: 290, y: 164, w: 63, h: 86 } },
-  '208': { room_number: '208', name: 'Mathematics Department', department: 'Maths', verified: true, node: 'west_cross_corner', rect: { x: 290, y: 297, w: 63, h: 95 } },
-  '210': { room_number: '210', name: 'CSE Seminar & Lecture Hall', department: 'CSE', verified: true, node: 'cross_e_mid', rect: { x: 852, y: 295, w: 123, h: 36 } },
-  '212': { room_number: '212', name: 'Computer Center Lab 1', department: 'CSE', verified: true, node: 'east_cross_corner', rect: { x: 1047, y: 297, w: 63, h: 95 } },
-  '214': { room_number: '214', name: 'Advanced Programming Lab', department: 'CSE', verified: true, node: 'east_corridor_mid', rect: { x: 1047, y: 425, w: 63, h: 120 } },
-  '216': { room_number: '216', name: 'DBMS & Web Tech Lab', department: 'CSE', verified: true, node: 'cross_w_mid', rect: { x: 390, y: 295, w: 158, h: 36 } },
-  '220': { room_number: '220', name: 'Digital Library & e-Learning Hall', department: 'Library', verified: true, node: 'rotunda_lobby', rect: { x: 630, y: 170, w: 140, h: 32 } }
+const FLOOR1_ROOMS_RAW = {
+  '201': { name: 'Training & Placement Cell (TPC)', department: 'Admin', verified: true, rect: { x: 210, y: 64, w: 125, h: 62 }, doorSide: 'bottom', corridorCoord: 145 },
+  '204': { name: 'Central Server & Network Centre', department: 'Admin', verified: true, rect: { x: 360, y: 64, w: 145, h: 62 }, doorSide: 'bottom', corridorCoord: 145 },
+  '206': { name: 'Chemistry Dept HOD & Staff', department: 'Chemistry', verified: true, rect: { x: 210, y: 794, w: 130, h: 62 }, doorSide: 'top', corridorCoord: 775 },
+  '208': { name: 'Mathematics Department', department: 'Maths', verified: true, rect: { x: 360, y: 794, w: 150, h: 62 }, doorSide: 'top', corridorCoord: 775 },
+  '210': { name: 'CSE Seminar & Lecture Hall', department: 'CSE', verified: true, rect: { x: 462, y: 230, w: 52, h: 95 }, doorSide: 'right', corridorCoord: 530 },
+  '212': { name: 'Computer Center Lab 1', department: 'CSE', verified: true, rect: { x: 550, y: 64, w: 145, h: 62 }, doorSide: 'bottom', corridorCoord: 145 },
+  '214': { name: 'Advanced Programming Lab', department: 'CSE', verified: true, rect: { x: 710, y: 64, w: 190, h: 62 }, doorSide: 'bottom', corridorCoord: 145 },
+  '216': { name: 'DBMS & Web Tech Lab', department: 'CSE', verified: true, rect: { x: 550, y: 794, w: 190, h: 62 }, doorSide: 'top', corridorCoord: 775 },
+  '220': { name: 'Digital Library & e-Learning Hall', department: 'Library', verified: true, rect: { x: 225, y: 395, w: 90, h: 46 }, doorSide: 'bottom', corridorCoord: 460 }
 };
 
-// ── State & DOM Cache (Null-Safe) ──
+const FLOOR1_BUILT = buildFloorWithRoomEntries(FLOOR1_SKELETON_NODES, FLOOR0_SKELETON_SEGMENTS, FLOOR1_ROOMS_RAW);
+const FLOOR1_GRAPH = FLOOR1_BUILT.graph;
+const FLOOR1_ROOMS = FLOOR1_BUILT.rooms;
+const FLOOR1_NODE_COORDS = FLOOR1_BUILT.coords;
+
+// ── State & DOM Helpers (Null-Safe) ──
 const appState = {
   currentFloor: '2',
   mapClickMode: 'start',
@@ -342,18 +402,23 @@ const appState = {
   destRoom: null,
   startNode: null,
   destNode: null,
+  focusedRoom: null,
   pathData: null,
   turnDirections: [],
+  stepNodeToTurnIdx: [],
   isNavigating: false,
   autoWalkInterval: null,
-  autoWalkSpeed: 1100,
+  autoWalkSpeed: 1050,
   voiceMuted: false,
-  lastInstructionIndex: 0,
+  lastSpokenStep: -1,
+  lastSpokenText: '',
+  lastSpokenAt: 0,
   pathProgress: 0,
   zoom: 1,
   panX: 0,
   panY: 0,
-  searchFilter: ''
+  searchFilter: '',
+  activeSuggestionIdx: -1
 };
 
 function getDirEl(id) {
@@ -391,8 +456,8 @@ function getEdgeDistanceMeters(u, v) {
   const coords = getActiveCoords();
   const c1 = coords[u];
   const c2 = coords[v];
-  if (!c1 || !c2) return 5.0;
-  return Math.max(1.5, Math.round(Math.hypot(c2.x - c1.x, c2.y - c1.y) * DIR_SCALE_M_PER_UNIT * 10) / 10);
+  if (!c1 || !c2) return 4.0;
+  return Math.max(0.8, Math.round(Math.hypot(c2.x - c1.x, c2.y - c1.y) * DIR_SCALE_M_PER_UNIT * 10) / 10);
 }
 
 function getRoomInfo(ident) {
@@ -418,7 +483,7 @@ function dijkstraShortestPath(startNode, destNode) {
     return {
       success: true,
       path: [startNode],
-      total_distance_m: 3.0,
+      total_distance_m: 2.0,
       via_nodes: [],
       adjacentSameNode: true
     };
@@ -468,93 +533,91 @@ function dijkstraShortestPath(startNode, destNode) {
   };
 }
 
-// ── Orthogonal Turn Angle Classification (SVG coords: +x right, +y down) ──
-function computeTurnInstruction(prevNode, currNode, nextNode) {
-  const coords = getActiveCoords();
-  const p1 = coords[prevNode];
-  const p2 = coords[currNode];
-  const p3 = coords[nextNode];
-  const segDist = getEdgeDistanceMeters(currNode, nextNode);
-
-  if (!p1 || !p2 || !p3) {
-    return { action: 'straight', icon: '⬆️', instruction: `Continue straight (${segDist} m)`, distance_m: segDist };
-  }
-
+// ── Orthogonal Turn Angle Classification & Simplified Waypoint Directions ──
+function classifyTurnAngle(p1, p2, p3) {
   const dx1 = p2.x - p1.x;
   const dy1 = p2.y - p1.y;
   const dx2 = p3.x - p2.x;
   const dy2 = p3.y - p2.y;
-  const cross = dx1 * dy2 - dy1 * dx2;
-  const dot = dx1 * dx2 + dy1 * dy2;
-  const angleDeg = (Math.atan2(cross, dot) * 180) / Math.PI;
-
-  const landmark = getNodeLabel(currNode);
-  const nextLandmark = getNodeLabel(nextNode);
-
-  if (Math.abs(angleDeg) < 25) {
-    return {
-      action: 'straight',
-      icon: '⬆️',
-      instruction: `Continue straight past ${landmark} (${segDist} m)`,
-      distance_m: segDist
-    };
-  }
-  if (angleDeg >= 25 && angleDeg <= 155) {
-    return {
-      action: 'right',
-      icon: '➡️',
-      instruction: `Turn right at ${landmark} toward ${nextLandmark} (${segDist} m)`,
-      distance_m: segDist
-    };
-  }
-  if (angleDeg <= -25 && angleDeg >= -155) {
-    return {
-      action: 'left',
-      icon: '⬅️',
-      instruction: `Turn left at ${landmark} toward ${nextLandmark} (${segDist} m)`,
-      distance_m: segDist
-    };
-  }
-  return {
-    action: 'u_turn',
-    icon: '🔄',
-    instruction: `Turn around at ${landmark} (${segDist} m)`,
-    distance_m: segDist
-  };
+  const angleDeg = (Math.atan2(dx1 * dy2 - dy1 * dx2, dx1 * dx2 + dy1 * dy2) * 180) / Math.PI;
+  if (Math.abs(angleDeg) < 25) return 'straight';
+  if (angleDeg >= 25 && angleDeg <= 155) return 'right';
+  if (angleDeg <= -25 && angleDeg >= -155) return 'left';
+  return 'u_turn';
 }
 
 function generateTurnByTurnDirections(pathData) {
   const path = (pathData && pathData.path) || [];
+  const coords = getActiveCoords();
   const floorLabel = getCurrentFloorLabel();
-  const destLabel = appState.destRoom
+  const startLabel = appState.startRoom && appState.startRoom.room_number && /^\d+$/.test(appState.startRoom.room_number)
+    ? `Room ${appState.startRoom.room_number} (${appState.startRoom.name})`
+    : getNodeLabel(path[0]);
+  const destLabel = appState.destRoom && appState.destRoom.room_number && /^\d+$/.test(appState.destRoom.room_number)
     ? `Room ${appState.destRoom.room_number} (${appState.destRoom.name})`
     : getNodeLabel(path[path.length - 1]);
 
-  if (path.length === 0) return [];
+  if (path.length === 0) {
+    appState.stepNodeToTurnIdx = [];
+    return [];
+  }
   if (path.length === 1) {
+    appState.stepNodeToTurnIdx = [0];
     return [
-      { action: 'straight', icon: '⬆️', instruction: `Walk 3.0 m along the corridor bay to ${destLabel}`, distance_m: 3.0, nodeIndex: 0 },
-      { action: 'arrive', icon: '🎯', instruction: `Arrive at ${destLabel} on ${floorLabel}`, distance_m: 0, nodeIndex: 0 }
+      { action: 'straight', icon: '⬆️', instruction: `Walk 2.0 m to ${destLabel}`, distance_m: 2.0, pathIndex: 0 },
+      { action: 'arrive', icon: '🎯', instruction: `Arrive at ${destLabel} (${floorLabel})`, distance_m: 0, pathIndex: 0 }
     ];
   }
 
-  const turns = [];
-  const firstDist = getEdgeDistanceMeters(path[0], path[1]);
-  const startLabel = appState.startRoom
-    ? `Room ${appState.startRoom.room_number} (${appState.startRoom.name})`
-    : getNodeLabel(path[0]);
-
-  turns.push({
-    action: 'straight',
-    icon: '⬆️',
-    instruction: `From ${startLabel}, head straight toward ${getNodeLabel(path[1])} (${firstDist} m)`,
-    distance_m: firstDist,
-    nodeIndex: 0
-  });
-
+  // Extract major turn waypoints while keeping exact node index mapping for step-by-step playback
+  const waypoints = [{ pathIdx: 0, node: path[0], distFromPrev: 0 }];
+  let accum = 0;
   for (let i = 1; i < path.length - 1; i++) {
-    const turn = computeTurnInstruction(path[i - 1], path[i], path[i + 1]);
-    turns.push({ ...turn, nodeIndex: i });
+    accum += getEdgeDistanceMeters(path[i - 1], path[i]);
+    const turn = classifyTurnAngle(coords[path[i - 1]], coords[path[i]], coords[path[i + 1]]);
+    if (turn !== 'straight') {
+      waypoints.push({ pathIdx: i, node: path[i], distFromPrev: Math.round(accum * 10) / 10 });
+      accum = 0;
+    }
+  }
+  accum += getEdgeDistanceMeters(path[path.length - 2], path[path.length - 1]);
+  waypoints.push({ pathIdx: path.length - 1, node: path[path.length - 1], distFromPrev: Math.round(accum * 10) / 10 });
+
+  const turns = [];
+  if (waypoints.length >= 2) {
+    const legDist = waypoints[1].distFromPrev;
+    turns.push({
+      action: 'straight',
+      icon: '⬆️',
+      instruction: `Exit ${startLabel} and head straight toward ${getNodeLabel(waypoints[1].node)} (${legDist} m)`,
+      distance_m: legDist,
+      pathIndex: 0
+    });
+  }
+
+  for (let w = 1; w < waypoints.length - 1; w++) {
+    const p1 = coords[waypoints[w - 1].node];
+    const p2 = coords[waypoints[w].node];
+    const p3 = coords[waypoints[w + 1].node];
+    const action = classifyTurnAngle(p1, p2, p3);
+    const legDist = waypoints[w + 1].distFromPrev;
+    const landmark = getNodeLabel(waypoints[w].node);
+    const nextTarget = w + 1 === waypoints.length - 1 ? destLabel : getNodeLabel(waypoints[w + 1].node);
+
+    let icon = '⬆️';
+    let text = `Continue straight past ${landmark} (${legDist} m)`;
+    if (action === 'right') {
+      icon = '➡️';
+      text = `Turn right at ${landmark} toward ${nextTarget} (${legDist} m)`;
+    } else if (action === 'left') {
+      icon = '⬅️';
+      text = `Turn left at ${landmark} toward ${nextTarget} (${legDist} m)`;
+    } else if (action === 'u_turn') {
+      icon = '🔄';
+      text = `Turn around at ${landmark} (${legDist} m)`;
+    }
+
+    turns.push({ action, icon, instruction: text, distance_m: legDist, pathIndex: waypoints[w].pathIdx });
   }
 
   turns.push({
@@ -562,8 +625,19 @@ function generateTurnByTurnDirections(pathData) {
     icon: '🎯',
     instruction: `Arrive at ${destLabel} (${floorLabel})`,
     distance_m: 0,
-    nodeIndex: path.length - 1
+    pathIndex: path.length - 1
   });
+
+  // Map every node index along path[] to its corresponding active turn index
+  const mapIdx = new Array(path.length).fill(0);
+  for (let p = 0; p < path.length; p++) {
+    let activeTurn = 0;
+    for (let t = 0; t < turns.length; t++) {
+      if (turns[t].pathIndex <= p) activeTurn = t;
+    }
+    mapIdx[p] = activeTurn;
+  }
+  appState.stepNodeToTurnIdx = mapIdx;
 
   return turns;
 }
@@ -583,52 +657,67 @@ function loadVoices() {
     };
     pick();
     window.speechSynthesis.onvoiceschanged = pick;
-  } catch (e) {
-    // Safe fallback if browser blocks voice enumeration
-  }
+  } catch (e) {}
 }
 
 function speakInstruction(text) {
   if (appState.voiceMuted) return;
   if (!text || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  const clean = String(text).trim();
+  if (!clean) return;
+  const now = Date.now();
+  if (clean === appState.lastSpokenText && now - appState.lastSpokenAt < 900) return;
+
   try {
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 0.95;
+    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+      window.speechSynthesis.cancel();
+    }
+    const utterance = new SpeechSynthesisUtterance(clean);
+    utterance.rate = 0.96;
     utterance.pitch = 1.0;
     utterance.volume = 1.0;
     utterance.lang = 'en-IN';
     if (preloadedVoice) utterance.voice = preloadedVoice;
+    appState.lastSpokenText = clean;
+    appState.lastSpokenAt = now;
     window.speechSynthesis.speak(utterance);
-  } catch (e) {
-    // Safe fallback if speech synthesis fails
+  } catch (e) {}
+}
+
+function getSpeakerSvgMarkup(muted) {
+  if (muted) {
+    return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
   }
+  return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
 }
 
 function syncVoiceButtons() {
   const muted = appState.voiceMuted;
   const topBtn = getDirEl('voiceMuteTopBtn');
-  const topLabel = getDirEl('voiceMuteTopLabel');
   const trackerBtn = getDirEl('voiceMuteBtn');
 
-  if (topBtn) topBtn.classList.toggle('muted', muted);
-  if (topLabel) topLabel.textContent = muted ? 'Voice: Muted' : 'Voice: On';
+  if (topBtn) {
+    topBtn.classList.toggle('muted', muted);
+    topBtn.innerHTML = `${getSpeakerSvgMarkup(muted)}<span id="voiceMuteTopLabel">${muted ? 'Voice: Muted' : 'Voice: On'}</span>`;
+  }
   if (trackerBtn) {
     trackerBtn.classList.toggle('muted', muted);
+    trackerBtn.innerHTML = getSpeakerSvgMarkup(muted);
     trackerBtn.title = muted ? 'Unmute voice guidance' : 'Mute voice guidance';
   }
 }
 
 function toggleVoiceMute() {
   appState.voiceMuted = !appState.voiceMuted;
-  if (appState.voiceMuted && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  appState.lastSpokenText = '';
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try { window.speechSynthesis.cancel(); } catch (e) {}
   }
   syncVoiceButtons();
   showToast(`Voice guidance ${appState.voiceMuted ? 'muted' : 'enabled'}`, 'info');
 }
 
-// ── Blueprint SVG Architecture Renderer ──
+// ── Horizontal Architectural Blueprint Renderer (1600x920) ──
 function createSvgEl(tag, attrs) {
   const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
   Object.entries(attrs || {}).forEach(([k, v]) => el.setAttribute(k, String(v)));
@@ -647,84 +736,82 @@ function renderBuildingArchitecture(group) {
   const labelColor = isDark ? '#94a3b8' : '#64748b';
   const stairFill = isDark ? '#451a03' : '#fef3c7';
   const stairStroke = '#d97706';
-
   const floor = appState.currentFloor;
 
-  // Outer building shell (upper & mid U-wing for all floors, plus lower amphitheater ring on Floor 2)
+  // Main building shell (rotated 180 degrees: Entrance on Right, North Wing & Amphitheater on Left)
   if (floor === '2') {
-    // Full Second Floor footprint (280..1120 x 45..970)
-    group.appendChild(createSvgEl('rect', { x: 280, y: 45, width: 840, height: 925, rx: 8, fill: wallFill, stroke: wallStroke, 'stroke-width': 3 }));
-    // Left projecting Side Wing Porch (labeled EAST WING on sheet)
-    group.appendChild(createSvgEl('rect', { x: 215, y: 482, width: 65, height: 96, rx: 4, fill: wallFill, stroke: wallStroke, 'stroke-width': 2.5 }));
-    group.appendChild(createSvgEl('text', { x: 247, y: 534, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700, fill: labelColor, transform: 'rotate(-90 247 534)' })).textContent = 'EAST WING';
+    group.appendChild(createSvgEl('rect', { x: 66, y: 54, width: 1446, height: 812, rx: 10, fill: wallFill, stroke: wallStroke, 'stroke-width': 3 }));
+    // Projecting Side Porch (EAST WING on reference sheet, now at top)
+    group.appendChild(createSvgEl('rect', { x: 712, y: 12, width: 108, height: 42, rx: 4, fill: wallFill, stroke: wallStroke, 'stroke-width': 2.5 }));
+    group.appendChild(createSvgEl('text', { x: 766, y: 37, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700, fill: labelColor })).textContent = 'EAST WING';
   } else {
-    // Ground & First Floor footprint (upper + courtyard surround)
-    group.appendChild(createSvgEl('rect', { x: 280, y: 45, width: 840, height: 590, rx: 8, fill: wallFill, stroke: wallStroke, 'stroke-width': 3 }));
+    group.appendChild(createSvgEl('rect', { x: 592, y: 54, width: 920, height: 812, rx: 10, fill: wallFill, stroke: wallStroke, 'stroke-width': 3 }));
   }
 
-  // Entrance Portico (top center)
-  group.appendChild(createSvgEl('rect', { x: 615, y: 18, width: 170, height: 34, rx: 4, fill: wallFill, stroke: wallStroke, 'stroke-width': 2.5 }));
-  [24, 30, 36].forEach(y => {
-    group.appendChild(createSvgEl('line', { x1: 625, y1: y, x2: 775, y2: y, stroke: wallStroke, 'stroke-width': 1 }));
+  // Right Entrance Portico + Steps
+  group.appendChild(createSvgEl('rect', { x: 1532, y: 382, width: 42, height: 156, rx: 4, fill: wallFill, stroke: wallStroke, 'stroke-width': 2.5 }));
+  [1550, 1558, 1566].forEach(sx => {
+    group.appendChild(createSvgEl('line', { x1: sx, y1: 394, x2: sx, y2: 526, stroke: wallStroke, 'stroke-width': 1 }));
   });
-  group.appendChild(createSvgEl('text', { x: 700, y: 48, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 800, fill: wallStroke })).textContent = 'ENTRANCE';
+  group.appendChild(createSvgEl('text', { x: 1539, y: 460, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 800, fill: wallStroke, transform: 'rotate(90 1539 460)' })).textContent = 'ENTRANCE';
 
-  // Curved Semicircular Rotunda & Central Circular Lobby
-  group.appendChild(createSvgEl('path', { d: 'M 580 52 A 120 105 0 0 0 820 52 Z', fill: isDark ? '#172554' : '#eff6ff', stroke: wallStroke, 'stroke-width': 2.5 }));
-  group.appendChild(createSvgEl('path', { d: 'M 622 52 A 78 68 0 0 0 778 52', fill: 'none', stroke: wallStroke, 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }));
-  group.appendChild(createSvgEl('circle', { cx: 700, cy: 215, r: 42, fill: isDark ? '#172554' : '#eff6ff', stroke: wallStroke, 'stroke-width': 2.5 }));
-  group.appendChild(createSvgEl('text', { x: 700, y: 219, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700, fill: labelColor })).textContent = 'ROTUNDA';
+  // Semicircular Rotunda Foyer (opening left) + Central Circular Lobby
+  group.appendChild(createSvgEl('path', { d: 'M 1532 345 A 118 115 0 0 0 1532 575 Z', fill: isDark ? '#172554' : '#eff6ff', stroke: wallStroke, 'stroke-width': 2.5 }));
+  group.appendChild(createSvgEl('path', { d: 'M 1532 386 A 78 74 0 0 0 1532 534', fill: 'none', stroke: wallStroke, 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }));
+  group.appendChild(createSvgEl('circle', { cx: 1260, cy: 460, r: 44, fill: isDark ? '#172554' : '#eff6ff', stroke: wallStroke, 'stroke-width': 2.5 }));
+  group.appendChild(createSvgEl('text', { x: 1260, y: 464, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700, fill: labelColor })).textContent = 'ROTUNDA';
 
-  // South Wing Connector Label
-  group.appendChild(createSvgEl('rect', { x: 655, y: 318, width: 90, height: 44, rx: 4, fill: isDark ? '#1e293b' : '#f8fafc', stroke: wallStroke, 'stroke-width': 1.5 }));
-  group.appendChild(createSvgEl('text', { x: 700, y: 337, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: labelColor })).textContent = 'SOUTH WING';
+  // South Wing Connector Box
+  group.appendChild(createSvgEl('rect', { x: 1044, y: 416, width: 52, height: 88, rx: 4, fill: isDark ? '#1e293b' : '#f8fafc', stroke: wallStroke, 'stroke-width': 1.5 }));
+  group.appendChild(createSvgEl('text', { x: 1070, y: 460, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: labelColor, transform: 'rotate(-90 1070 460)' })).textContent = 'SOUTH WING';
 
   // Central Open Courtyard
-  const cyH = floor === '2' ? 275 : 210;
-  group.appendChild(createSvgEl('rect', { x: 382, y: 392, width: 636, height: cyH, rx: 6, fill: courtyardFill, stroke: courtyardStroke, 'stroke-width': 2 }));
-  group.appendChild(createSvgEl('text', { x: 700, y: 392 + cyH / 2 - 4, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 800, fill: isDark ? '#34d399' : '#047857' })).textContent = 'CENTRAL COURTYARD';
-  group.appendChild(createSvgEl('text', { x: 700, y: 392 + cyH / 2 + 14, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 600, fill: labelColor })).textContent = '(OPEN COURTYARD)';
+  const cyW = floor === '2' ? 440 : 350;
+  const cyX = 1600 - (604 + cyW);
+  group.appendChild(createSvgEl('rect', { x: cyX, y: 162, width: cyW, height: 596, rx: 8, fill: courtyardFill, stroke: courtyardStroke, 'stroke-width': 2 }));
+  group.appendChild(createSvgEl('text', { x: cyX + cyW / 2, y: 452, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 800, fill: isDark ? '#34d399' : '#047857' })).textContent = 'CENTRAL COURTYARD';
+  group.appendChild(createSvgEl('text', { x: cyX + cyW / 2, y: 472, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 600, fill: labelColor })).textContent = '(OPEN COURTYARD)';
 
-  // Second Floor Twin Lower Courtyards + Open Amphitheater
+  // Second Floor Left Twin Courtyards + Open Amphitheater
   if (floor === '2') {
-    group.appendChild(createSvgEl('rect', { x: 382, y: 696, width: 306, height: 184, rx: 6, fill: courtyardFill, stroke: courtyardStroke, 'stroke-width': 2 }));
-    group.appendChild(createSvgEl('rect', { x: 712, y: 696, width: 306, height: 184, rx: 6, fill: courtyardFill, stroke: courtyardStroke, 'stroke-width': 2 }));
-    group.appendChild(createSvgEl('text', { x: 865, y: 790, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: labelColor })).textContent = 'COURTYARD';
+    group.appendChild(createSvgEl('rect', { x: 172, y: 162, width: 350, height: 280, rx: 6, fill: courtyardFill, stroke: courtyardStroke, 'stroke-width': 2 }));
+    group.appendChild(createSvgEl('rect', { x: 172, y: 478, width: 350, height: 280, rx: 6, fill: courtyardFill, stroke: courtyardStroke, 'stroke-width': 2 }));
+    group.appendChild(createSvgEl('text', { x: 347, y: 618, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: labelColor })).textContent = 'COURTYARD';
 
-    // Open Amphitheater quarter-circle tiers (bottom-left courtyard)
-    [130, 108, 86, 64, 42].forEach(r => {
+    // Open Amphitheater quarter-circle tiers (top-left corner of upper-left courtyard)
+    [135, 112, 89, 66, 43].forEach(r => {
       group.appendChild(createSvgEl('path', {
-        d: `M 386 ${876 - r} A ${r} ${r} 0 0 1 ${386 + r} 876`,
+        d: `M ${176 + r} 166 A ${r} ${r} 0 0 1 176 ${166 + r}`,
         fill: 'none',
         stroke: isDark ? '#475569' : '#94a3b8',
         'stroke-width': 2
       }));
     });
-    group.appendChild(createSvgEl('text', { x: 465, y: 848, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700, fill: labelColor })).textContent = 'OPEN AMPHITHEATER';
-    group.appendChild(createSvgEl('text', { x: 700, y: 988, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: labelColor })).textContent = 'NORTH WING';
+    group.appendChild(createSvgEl('text', { x: 265, y: 225, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700, fill: labelColor })).textContent = 'OPEN AMPHITHEATER';
+    group.appendChild(createSvgEl('text', { x: 46, y: 460, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: labelColor, transform: 'rotate(-90 46 460)' })).textContent = 'NORTH WING';
   }
 
-  // Stairwells with architectural step lines
+  // Staircases with architectural step lines (rotated 180 degrees)
   const stairs = [
-    { x: 452, y: 127, w: 53, h: 46, label: 'Stair-A' },
-    { x: 895, y: 127, w: 55, h: 46, label: 'Stairs' }
+    { x: 1334, y: 594, w: 62, h: 64, label: 'Stairs' },
+    { x: 1334, y: 262, w: 62, h: 64, label: 'Stair-A' }
   ];
   if (floor === '2') {
     stairs.push(
-      { x: 332, y: 164, w: 21, h: 52, label: 'Stair' },
-      { x: 1077, y: 215, w: 33, h: 38, label: 'Stair' }
+      { x: 1196, y: 826, w: 58, h: 30, label: 'Stairs' },
+      { x: 1276, y: 98, w: 62, h: 28, label: 'Stairs' }
     );
   }
   stairs.forEach(s => {
     group.appendChild(createSvgEl('rect', { x: s.x, y: s.y, width: s.w, height: s.h, rx: 3, fill: stairFill, stroke: stairStroke, 'stroke-width': 1.5 }));
-    for (let sx = s.x + 6; sx < s.x + s.w - 4; sx += 7) {
+    for (let sx = s.x + 7; sx < s.x + s.w - 4; sx += 7) {
       group.appendChild(createSvgEl('line', { x1: sx, y1: s.y + 3, x2: sx, y2: s.y + s.h - 3, stroke: stairStroke, 'stroke-width': 0.9, opacity: 0.7 }));
     }
-    group.appendChild(createSvgEl('text', { x: s.x + s.w / 2, y: s.y + s.h / 2 + 3, 'text-anchor': 'middle', 'font-size': 8.5, 'font-weight': 700, fill: '#92400e' })).textContent = s.label;
+    group.appendChild(createSvgEl('text', { x: s.x + s.w / 2, y: s.y + s.h / 2 + 3, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: '#92400e' })).textContent = s.label;
   });
 }
 
-// ── Render Full Floor SVG Map ──
+// ── Render Full Horizontal Floor SVG Map ──
 function renderSvgMap() {
   const graph = getActiveGraph();
   const coords = getActiveCoords();
@@ -733,22 +820,26 @@ function renderSvgMap() {
   const archGroup = getDirEl('building-architecture');
   const corridorGroup = getDirEl('corridor-lines');
   const roomBlocksGroup = getDirEl('room-blocks');
+  const doorwayGroup = getDirEl('doorway-markers');
   const roomLabelsGroup = getDirEl('room-labels');
   const junctionGroup = getDirEl('junction-dots');
+  const focusGroup = getDirEl('room-focus-ring');
 
   if (!corridorGroup || !roomBlocksGroup || !roomLabelsGroup || !junctionGroup) return;
 
   renderBuildingArchitecture(archGroup);
   corridorGroup.innerHTML = '';
   roomBlocksGroup.innerHTML = '';
+  if (doorwayGroup) doorwayGroup.innerHTML = '';
   roomLabelsGroup.innerHTML = '';
   junctionGroup.innerHTML = '';
+  if (focusGroup) focusGroup.innerHTML = '';
 
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
   const corridorBg = isDark ? '#334155' : '#e2e8f0';
   const corridorCenter = isDark ? '#64748b' : '#94a3b8';
 
-  // Draw corridor bands first, then dashed centerlines (deduplicated)
+  // Draw corridor bands + dashed centerlines
   const drawn = new Set();
   Object.entries(graph.edges).forEach(([u, nbrs]) => {
     const c1 = coords[u];
@@ -766,22 +857,37 @@ function renderSvgMap() {
       }));
       corridorGroup.appendChild(createSvgEl('line', {
         x1: c1.x, y1: c1.y, x2: c2.x, y2: c2.y,
-        stroke: corridorCenter, 'stroke-width': 1.4, 'stroke-dasharray': '4 4'
+        stroke: corridorCenter, 'stroke-width': 1.3, 'stroke-dasharray': '4 4'
       }));
     });
   });
 
-  // Draw junction & stairwell dots
+  // Draw skeleton junction nodes and per-room doorway/entry anchors
   Object.entries(graph.nodes).forEach(([nodeId, node]) => {
     const c = coords[nodeId];
     if (!c) return;
+    if (node.type === 'room_entry') {
+      const anchor = createSvgEl('circle', {
+        cx: c.x, cy: c.y, r: 2.8,
+        fill: '#64748b', opacity: 0.75,
+        'data-node': nodeId,
+        style: 'cursor: pointer;'
+      });
+      anchor.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (node.room) handleMapSelection(node.room);
+      });
+      junctionGroup.appendChild(anchor);
+      return;
+    }
+
     const isEntry = node.type === 'entry';
     const isStair = node.type === 'stairwell';
     const dot = createSvgEl('circle', {
       cx: c.x, cy: c.y,
-      r: isEntry ? 6.5 : isStair ? 5 : 4,
-      fill: isEntry ? '#10b981' : isStair ? '#d97706' : '#64748b',
-      stroke: '#ffffff', 'stroke-width': 1.2,
+      r: isEntry ? 7 : isStair ? 5 : 4,
+      fill: isEntry ? '#10b981' : isStair ? '#d97706' : '#475569',
+      stroke: '#ffffff', 'stroke-width': 1.3,
       'data-node': nodeId,
       style: 'cursor: pointer;'
     });
@@ -794,13 +900,14 @@ function renderSvgMap() {
     junctionGroup.appendChild(dot);
   });
 
-  // Draw clickable room blocks & labels
+  // Draw clickable room boxes, doorway stubs, and room labels
   const filterText = (appState.searchFilter || '').toLowerCase().trim();
   Object.entries(rooms).forEach(([roomNum, info]) => {
     if (!info.rect) return;
     const { x, y, w, h } = info.rect;
     const isStart = appState.startRoom && appState.startRoom.room_number === roomNum;
     const isDest = appState.destRoom && appState.destRoom.room_number === roomNum;
+    const isFocused = appState.focusedRoom === roomNum;
     const matchesSearch = filterText && (
       roomNum.toLowerCase().includes(filterText) ||
       (info.name || '').toLowerCase().includes(filterText) ||
@@ -811,7 +918,7 @@ function renderSvgMap() {
       ? (isDark ? '#1e3a8a' : '#dbeafe')
       : (isDark ? '#1e293b' : '#f1f5f9');
     let stroke = info.verified ? '#2563eb' : (isDark ? '#475569' : '#94a3b8');
-    if (matchesSearch) {
+    if (matchesSearch || isFocused) {
       fill = isDark ? '#78350f' : '#fef3c7';
       stroke = '#f59e0b';
     }
@@ -824,7 +931,7 @@ function renderSvgMap() {
 
     const rect = createSvgEl('rect', {
       x, y, width: w, height: h, rx: 3,
-      fill, stroke, 'stroke-width': matchesSearch ? 2.4 : 1.4,
+      fill, stroke, 'stroke-width': (matchesSearch || isFocused) ? 2.4 : 1.4,
       class: rectClass,
       'data-room': roomNum
     });
@@ -840,11 +947,26 @@ function renderSvgMap() {
     rect.addEventListener('mouseleave', hideMapTooltip);
     roomBlocksGroup.appendChild(rect);
 
+    // Draw doorway connector stub from room wall to corridor entry anchor
+    if (doorwayGroup && info.door && info.entry) {
+      doorwayGroup.appendChild(createSvgEl('line', {
+        x1: info.door.x, y1: info.door.y,
+        x2: info.entry.x, y2: info.entry.y,
+        stroke: isStart ? '#10b981' : isDest ? '#ef4444' : (isDark ? '#64748b' : '#94a3b8'),
+        'stroke-width': 2.2,
+        'stroke-linecap': 'round'
+      }));
+      doorwayGroup.appendChild(createSvgEl('circle', {
+        cx: info.door.x, cy: info.door.y, r: 2.5,
+        fill: isStart ? '#10b981' : isDest ? '#ef4444' : '#3b82f6'
+      }));
+    }
+
     const text = createSvgEl('text', {
       x: x + w / 2,
       y: y + h / 2 + 3.5,
       'text-anchor': 'middle',
-      'font-size': w < 36 ? 9 : 10.5,
+      'font-size': Math.min(w, h) < 32 ? 9 : 11,
       'font-weight': info.verified ? 700 : 600,
       fill: isDark ? '#f8fafc' : '#0f172a',
       style: 'pointer-events: none;'
@@ -858,6 +980,14 @@ function renderSvgMap() {
         fill: '#10b981', style: 'pointer-events: none;'
       }));
     }
+
+    if (isFocused && focusGroup) {
+      focusGroup.appendChild(createSvgEl('rect', {
+        x: x - 4, y: y - 4, width: w + 8, height: h + 8, rx: 6,
+        fill: 'none', stroke: '#f59e0b', class: 'dir-focus-ring',
+        style: 'pointer-events: none;'
+      }));
+    }
   });
 
   positionMarkers();
@@ -867,27 +997,30 @@ function renderSvgMap() {
   }
 }
 
+let dirTooltipHideTimer = null;
+
 function showMapTooltip(event, title, text) {
   const tooltip = getDirEl('svgTooltip');
-  const stage = getDirEl('dirSvgStage');
-  if (!tooltip || !stage) return;
+  if (!tooltip) return;
+  if (dirTooltipHideTimer) {
+    clearTimeout(dirTooltipHideTimer);
+    dirTooltipHideTimer = null;
+  }
 
   const titleEl = tooltip.querySelector('.tooltip-title');
   const textEl = tooltip.querySelector('.tooltip-text');
-  if (titleEl) titleEl.textContent = title;
-  if (textEl) textEl.textContent = text;
-
-  const rect = stage.getBoundingClientRect();
-  const left = Math.min(Math.max(10, event.clientX - rect.left + 12), Math.max(10, rect.width - 255));
-  const top = Math.min(Math.max(10, event.clientY - rect.top - 10), Math.max(10, rect.height - 80));
-  tooltip.style.left = `${left}px`;
-  tooltip.style.top = `${top}px`;
+  if (titleEl && titleEl.textContent !== title) titleEl.textContent = title;
+  if (textEl && textEl.textContent !== text) textEl.textContent = text;
   tooltip.style.display = 'block';
 }
 
 function hideMapTooltip() {
   const tooltip = getDirEl('svgTooltip');
-  if (tooltip) tooltip.style.display = 'none';
+  if (!tooltip) return;
+  if (dirTooltipHideTimer) clearTimeout(dirTooltipHideTimer);
+  dirTooltipHideTimer = setTimeout(() => {
+    tooltip.style.display = 'none';
+  }, 70);
 }
 
 function setMapClickMode(mode) {
@@ -898,28 +1031,68 @@ function setMapClickMode(mode) {
   if (destBtn) destBtn.classList.toggle('active', appState.mapClickMode === 'dest');
 }
 
-function handleMapSelection(ident) {
+function focusRoomOnMap(roomNum) {
+  const rooms = getActiveRooms();
+  const info = rooms[roomNum];
+  if (!info || !info.rect) return;
+  appState.focusedRoom = roomNum;
+  if (appState.zoom > 1) {
+    const cx = info.rect.x + info.rect.w / 2;
+    const cy = info.rect.y + info.rect.h / 2;
+    appState.panX = (800 - cx) * 0.5;
+    appState.panY = (460 - cy) * 0.5;
+    applyMapTransform();
+  }
+  renderSvgMap();
+}
+
+function handleMapSelection(ident, explicitTarget = null) {
   const startSel = getDirEl('startLocationSelect');
   const destSel = getDirEl('destinationSelect');
   const info = getRoomInfo(ident);
   if (!info) return;
 
-  if (appState.mapClickMode === 'start') {
+  // Toggle deselect when clicking an already-selected Start or Destination on the map
+  if (!explicitTarget) {
+    if (startSel && startSel.value === ident) {
+      startSel.value = '';
+      updateStartLocation();
+      setMapClickMode('start');
+      showToast('Start location deselected', 'info');
+      return;
+    }
+    if (destSel && destSel.value === ident) {
+      destSel.value = '';
+      updateDestination();
+      setMapClickMode('dest');
+      showToast('Destination deselected', 'info');
+      return;
+    }
+  }
+
+  const target = explicitTarget || appState.mapClickMode;
+  if (info.room_number && getActiveRooms()[info.room_number]) {
+    appState.focusedRoom = info.room_number;
+  }
+
+  if (target === 'start') {
     if (startSel) startSel.value = ident;
     updateStartLocation();
-    showToast(`Start set to ${info.room_number ? 'Room ' + info.room_number + ' (' + info.name + ')' : info.name}`, 'info');
-    if (destSel && !destSel.value) {
+    showToast(`Start set to ${info.room_number && /^\d+$/.test(info.room_number) ? 'Room ' + info.room_number + ' (' + info.name + ')' : info.name}`, 'info');
+    if (!explicitTarget && destSel && !destSel.value) {
       setMapClickMode('dest');
     }
   } else {
     if (destSel) destSel.value = ident;
     updateDestination();
-    showToast(`Destination set to ${info.room_number ? 'Room ' + info.room_number + ' (' + info.name + ')' : info.name}`, 'info');
-    if (startSel && startSel.value && destSel && destSel.value) {
-      calculateRoute();
-    }
+    showToast(`Destination set to ${info.room_number && /^\d+$/.test(info.room_number) ? 'Room ' + info.room_number + ' (' + info.name + ')' : info.name}`, 'info');
   }
-  renderSvgMap();
+
+  if (startSel && startSel.value && destSel && destSel.value) {
+    calculateRoute();
+  } else {
+    renderSvgMap();
+  }
 }
 
 function positionMarkers() {
@@ -928,7 +1101,9 @@ function positionMarkers() {
   const destMarker = getDirEl('dest-marker');
 
   if (startMarker) {
-    const c = appState.startNode ? coords[appState.startNode] : null;
+    const c = appState.startRoom && appState.startRoom.door
+      ? appState.startRoom.door
+      : (appState.startNode ? coords[appState.startNode] : null);
     if (c) {
       startMarker.setAttribute('transform', `translate(${c.x}, ${c.y})`);
       startMarker.style.display = 'block';
@@ -938,7 +1113,9 @@ function positionMarkers() {
   }
 
   if (destMarker) {
-    const c = appState.destNode ? coords[appState.destNode] : null;
+    const c = appState.destRoom && appState.destRoom.door
+      ? appState.destRoom.door
+      : (appState.destNode ? coords[appState.destNode] : null);
     if (c) {
       destMarker.setAttribute('transform', `translate(${c.x}, ${c.y})`);
       destMarker.style.display = 'block';
@@ -967,7 +1144,7 @@ function positionUserMarker(nodeId) {
   }
 }
 
-// ── Path Highlight & Behind-User Path Erasing ──
+// ── Path Highlight & Behind-User Path Erasing (with Doorway Snap) ──
 function renderPathOnSvg(pathData) {
   const highlightGroup = getDirEl('path-highlight');
   if (!highlightGroup) return;
@@ -978,33 +1155,40 @@ function renderPathOnSvg(pathData) {
 
   const coords = getActiveCoords();
   const remaining = path.slice(appState.pathProgress);
-  if (remaining.length >= 2) {
-    const dStr = remaining
-      .map(n => coords[n])
-      .filter(Boolean)
-      .map((c, idx) => `${idx === 0 ? 'M' : 'L'}${c.x},${c.y}`)
-      .join(' ');
+  const points = [];
 
-    if (dStr) {
-      highlightGroup.appendChild(createSvgEl('path', {
-        d: dStr,
-        stroke: 'rgba(37, 99, 235, 0.25)',
-        'stroke-width': 11,
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round',
-        fill: 'none'
-      }));
-      highlightGroup.appendChild(createSvgEl('path', {
-        d: dStr,
-        stroke: '#2563eb',
-        'stroke-width': 5,
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round',
-        'stroke-dasharray': '10 6',
-        fill: 'none',
-        filter: 'url(#dirGlow)'
-      }));
-    }
+  // Include Start doorway threshold when at step 0
+  if (appState.pathProgress === 0 && appState.startRoom && appState.startRoom.door) {
+    points.push(appState.startRoom.door);
+  }
+  remaining.forEach(n => {
+    if (coords[n]) points.push(coords[n]);
+  });
+  // Include Destination doorway threshold at end of route
+  if (appState.destRoom && appState.destRoom.door && remaining.length > 0) {
+    points.push(appState.destRoom.door);
+  }
+
+  if (points.length >= 2) {
+    const dStr = points.map((c, idx) => `${idx === 0 ? 'M' : 'L'}${c.x},${c.y}`).join(' ');
+    highlightGroup.appendChild(createSvgEl('path', {
+      d: dStr,
+      stroke: 'rgba(37, 99, 235, 0.25)',
+      'stroke-width': 11,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      fill: 'none'
+    }));
+    highlightGroup.appendChild(createSvgEl('path', {
+      d: dStr,
+      stroke: '#2563eb',
+      'stroke-width': 5,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'stroke-dasharray': '10 6',
+      fill: 'none',
+      filter: 'url(#dirGlow)'
+    }));
   }
 
   remaining.forEach((nodeId, idx) => {
@@ -1013,7 +1197,7 @@ function renderPathOnSvg(pathData) {
     highlightGroup.appendChild(createSvgEl('circle', {
       cx: c.x,
       cy: c.y,
-      r: idx === 0 ? 5.5 : 4,
+      r: idx === 0 ? 5.5 : 3.8,
       fill: idx === remaining.length - 1 ? '#ef4444' : '#3b82f6',
       stroke: '#ffffff',
       'stroke-width': 1.5
@@ -1026,7 +1210,121 @@ function updateUserPathHighlight() {
   renderPathOnSvg(appState.pathData);
 }
 
-// ── Dropdowns & Stats Population ──
+// ── Live Search Suggestions Dropdown ──
+function getMatchingSearchItems(query) {
+  const q = (query || '').toLowerCase().trim();
+  if (!q) return [];
+
+  const rooms = getActiveRooms();
+  const graph = getActiveGraph();
+  const results = [];
+
+  Object.entries(rooms).forEach(([roomNum, info]) => {
+    const hay = `${roomNum} ${info.name} ${info.department}`.toLowerCase();
+    if (!hay.includes(q)) return;
+    let score = 0;
+    if (roomNum.toLowerCase() === q) score = 100;
+    else if (roomNum.toLowerCase().startsWith(q)) score = 80;
+    else if ((info.name || '').toLowerCase().startsWith(q)) score = 60;
+    else if (info.verified) score = 40;
+    else score = 20;
+    results.push({
+      id: roomNum,
+      title: info.name,
+      department: info.department,
+      verified: Boolean(info.verified),
+      isRoom: true,
+      score
+    });
+  });
+
+  Object.entries(graph.nodes).forEach(([nodeId, node]) => {
+    if (node.type !== 'entry' && node.type !== 'stairwell') return;
+    const label = getNodeLabel(nodeId);
+    if (`${nodeId} ${label}`.toLowerCase().includes(q)) {
+      results.push({
+        id: nodeId,
+        title: label,
+        department: node.type === 'stairwell' ? 'Staircase' : 'Entrance',
+        verified: true,
+        isRoom: false,
+        score: 30
+      });
+    }
+  });
+
+  return results
+    .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+    .slice(0, 10);
+}
+
+function hideDirSuggestions() {
+  const box = getDirEl('dirSearchSuggestions');
+  if (box) box.style.display = 'none';
+  appState.activeSuggestionIdx = -1;
+}
+
+function renderDirSuggestions(query) {
+  const box = getDirEl('dirSearchSuggestions');
+  if (!box) return;
+  const q = (query || '').trim();
+  if (!q) {
+    hideDirSuggestions();
+    return;
+  }
+
+  const matches = getMatchingSearchItems(q);
+  if (matches.length === 0) {
+    box.innerHTML = `<div class="dir-suggestion-empty">No rooms or locations found for "${escapeHtml(q)}" on ${escapeHtml(getCurrentFloorLabel())}.</div>`;
+    box.style.display = 'block';
+    return;
+  }
+
+  box.innerHTML = '';
+  matches.forEach((item, idx) => {
+    const row = document.createElement('div');
+    row.className = 'dir-suggestion-item' + (idx === appState.activeSuggestionIdx ? ' active' : '');
+    row.setAttribute('role', 'option');
+    row.setAttribute('data-id', item.id);
+
+    row.innerHTML = `
+      <div class="dir-suggestion-main">
+        <span class="dir-suggestion-num ${item.verified ? '' : 'unverified'}">${escapeHtml(item.isRoom ? item.id : 'NODE')}</span>
+        <div class="dir-suggestion-text">
+          <span class="dir-suggestion-name">${escapeHtml(item.title)}</span>
+          <span class="dir-suggestion-meta">${escapeHtml(item.department)}${item.verified ? ' • Verified' : ''}</span>
+        </div>
+      </div>
+      <div class="dir-suggestion-actions">
+        <button type="button" class="dir-sug-btn start">Start</button>
+        <button type="button" class="dir-sug-btn dest">Dest</button>
+      </div>
+    `;
+
+    row.querySelector('.dir-suggestion-main').addEventListener('click', () => {
+      if (item.isRoom) focusRoomOnMap(item.id);
+      handleMapSelection(item.id);
+      hideDirSuggestions();
+    });
+    row.querySelector('.dir-sug-btn.start').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (item.isRoom) focusRoomOnMap(item.id);
+      handleMapSelection(item.id, 'start');
+      hideDirSuggestions();
+    });
+    row.querySelector('.dir-sug-btn.dest').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (item.isRoom) focusRoomOnMap(item.id);
+      handleMapSelection(item.id, 'dest');
+      hideDirSuggestions();
+    });
+
+    box.appendChild(row);
+  });
+  box.style.display = 'block';
+}
+
+// ── Dropdowns & Floor Metadata Population (Always Keeps All Floor Rooms Selectable) ──
 function populateDirectionsDropdowns() {
   const startSel = getDirEl('startLocationSelect');
   const destSel = getDirEl('destinationSelect');
@@ -1037,24 +1335,16 @@ function populateDirectionsDropdowns() {
   const floorLabel = getCurrentFloorLabel();
   const prevStart = startSel.value;
   const prevDest = destSel.value;
-  const filterText = (appState.searchFilter || '').toLowerCase().trim();
 
   startSel.innerHTML = '<option value="">Select a starting room or location...</option>';
   destSel.innerHTML = '<option value="">Select a destination room...</option>';
 
-  const matchesFilter = (roomNum, info) => {
-    if (!filterText) return true;
-    return roomNum.toLowerCase().includes(filterText)
-      || (info.name || '').toLowerCase().includes(filterText)
-      || (info.department || '').toLowerCase().includes(filterText);
-  };
-
   const sVerified = document.createElement('optgroup');
   sVerified.label = 'Verified Rooms';
-  const sOther = document.createElement('optgroup');
-  sOther.label = `Other ${floorLabel} Rooms`;
   const sStairs = document.createElement('optgroup');
   sStairs.label = 'Entrances & Staircases';
+  const sOther = document.createElement('optgroup');
+  sOther.label = `Other ${floorLabel} Rooms`;
 
   const dVerified = document.createElement('optgroup');
   dVerified.label = 'Verified Rooms';
@@ -1063,7 +1353,6 @@ function populateDirectionsDropdowns() {
 
   Object.keys(rooms).sort().forEach(roomNum => {
     const info = rooms[roomNum];
-    if (!matchesFilter(roomNum, info)) return;
     const opt = document.createElement('option');
     opt.value = roomNum;
     opt.textContent = `${roomNum} — ${info.name} (${info.department})`;
@@ -1107,16 +1396,42 @@ function updateFloorMetadata() {
   const floorBadge = getDirEl('floorBadge');
   const routeFloorBadge = getDirEl('routeFloorBadge');
   const floorMetaLabel = getDirEl('floorMetaLabel');
-  const totalRoomsStat = getDirEl('totalRoomsStat');
-  const totalVerified = getDirEl('totalVerified');
-  const algorithm = getDirEl('algorithm');
 
   if (floorBadge) floorBadge.textContent = floorLabel;
   if (routeFloorBadge) routeFloorBadge.textContent = floorLabel;
   if (floorMetaLabel) floorMetaLabel.textContent = `${totalCount} Rooms • ${verifiedCount} Verified • Corridor Graph`;
-  if (totalRoomsStat) totalRoomsStat.textContent = String(totalCount);
-  if (totalVerified) totalVerified.textContent = String(verifiedCount);
-  if (algorithm) algorithm.textContent = 'Dijkstra';
+}
+
+function clearActiveNavigationVisuals() {
+  stopAutoWalk();
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  appState.isNavigating = false;
+  appState.pathProgress = 0;
+  appState.lastSpokenStep = -1;
+  appState.lastSpokenText = '';
+  appState.pathData = null;
+  appState.turnDirections = [];
+  appState.stepNodeToTurnIdx = [];
+
+  const routeCard = getDirEl('routeCard');
+  const liveTrackerCard = getDirEl('liveTrackerCard');
+  const highlightGroup = getDirEl('path-highlight');
+  const userSvg = getDirEl('user-marker-svg');
+  const startNavBtn = getDirEl('startNavBtn');
+  const nextStepBtn = getDirEl('nextStepBtn');
+  const autoWalkBtn = getDirEl('autoWalkBtn');
+  const resetBtn = getDirEl('resetBtn');
+
+  if (routeCard) routeCard.style.display = 'none';
+  if (liveTrackerCard) liveTrackerCard.style.display = 'none';
+  if (highlightGroup) highlightGroup.innerHTML = '';
+  if (userSvg) userSvg.style.display = 'none';
+  if (startNavBtn) { startNavBtn.disabled = true; startNavBtn.textContent = 'Start Navigation'; }
+  if (nextStepBtn) nextStepBtn.disabled = true;
+  if (autoWalkBtn) { autoWalkBtn.disabled = true; autoWalkBtn.textContent = 'Auto-Walk'; autoWalkBtn.classList.remove('paused'); }
+  if (resetBtn) resetBtn.disabled = !(appState.startNode || appState.destNode);
 }
 
 function updateStartLocation() {
@@ -1126,6 +1441,7 @@ function updateStartLocation() {
   if (!val) {
     appState.startRoom = null;
     appState.startNode = null;
+    clearActiveNavigationVisuals();
     renderSvgMap();
     return;
   }
@@ -1144,6 +1460,7 @@ function updateDestination() {
   if (!val) {
     appState.destRoom = null;
     appState.destNode = null;
+    clearActiveNavigationVisuals();
     renderSvgMap();
     return;
   }
@@ -1166,7 +1483,6 @@ function swapLocations() {
   destSel.value = sVal;
   updateStartLocation();
   updateDestination();
-  renderSvgMap();
   if (startSel.value && destSel.value) {
     calculateRoute();
   }
@@ -1186,7 +1502,6 @@ function calculateRoute() {
     return;
   }
 
-  // Default start to entrance rotunda if user left Start empty
   if (!startVal) {
     startVal = 'entrance_rotunda';
     startSel.value = startVal;
@@ -1202,6 +1517,7 @@ function calculateRoute() {
   stopAutoWalk();
   appState.isNavigating = false;
   appState.pathProgress = 0;
+  appState.lastSpokenStep = -1;
   appState.startRoom = startInfo;
   appState.destRoom = destInfo;
   appState.startNode = startInfo.node;
@@ -1220,7 +1536,6 @@ function calculateRoute() {
   const liveTrackerCard = getDirEl('liveTrackerCard');
   const routeHeaderTitle = getDirEl('routeHeaderTitle');
   const routeDistance = getDirEl('routeDistance');
-  const totalDistance = getDirEl('totalDistance');
   const startNavBtn = getDirEl('startNavBtn');
   const resetBtn = getDirEl('resetBtn');
   const nextStepBtn = getDirEl('nextStepBtn');
@@ -1234,7 +1549,6 @@ function calculateRoute() {
     routeHeaderTitle.textContent = `Route from ${sLabel} to ${dLabel}`;
   }
   if (routeDistance) routeDistance.textContent = `${pathData.total_distance_m} m`;
-  if (totalDistance) totalDistance.textContent = `${pathData.total_distance_m} m`;
 
   if (startNavBtn) {
     startNavBtn.disabled = false;
@@ -1256,12 +1570,18 @@ function calculateRoute() {
   showToast(`Route calculated (${pathData.total_distance_m} m)`, 'success');
 }
 
+function getActiveTurnIndex() {
+  if (!appState.stepNodeToTurnIdx || appState.stepNodeToTurnIdx.length === 0) return 0;
+  return appState.stepNodeToTurnIdx[Math.min(appState.pathProgress, appState.stepNodeToTurnIdx.length - 1)] || 0;
+}
+
 function renderTurnList() {
   const turnList = getDirEl('turnList');
   if (!turnList) return;
+  const activeTurnIdx = getActiveTurnIndex();
   turnList.innerHTML = appState.turnDirections.map((turn, idx) => {
-    const isActive = idx === appState.pathProgress;
-    const isDone = idx < appState.pathProgress;
+    const isActive = idx === activeTurnIdx;
+    const isDone = idx < activeTurnIdx;
     const cls = ['turn-item', isActive ? 'active-turn' : '', isDone ? 'done-turn' : ''].filter(Boolean).join(' ');
     const distTag = turn.distance_m > 0 ? `<span class="turn-distance">${turn.distance_m} m</span>` : '';
     return `<div class="${cls}">
@@ -1275,7 +1595,7 @@ function renderTurnList() {
 function getRemainingDistanceMeters() {
   if (!appState.pathData || !appState.pathData.path) return 0;
   const path = appState.pathData.path;
-  if (path.length <= 1) return appState.pathProgress === 0 ? 3.0 : 0;
+  if (path.length <= 1) return appState.pathProgress === 0 ? 2.0 : 0;
   let rem = 0;
   for (let i = appState.pathProgress; i < path.length - 1; i++) {
     rem += getEdgeDistanceMeters(path[i], path[i + 1]);
@@ -1285,8 +1605,8 @@ function getRemainingDistanceMeters() {
 
 function updateTrackerDisplay() {
   const turns = appState.turnDirections;
-  const idx = Math.min(appState.pathProgress, Math.max(0, turns.length - 1));
-  const currentTurn = turns[idx] || { icon: '🧭', instruction: 'Ready to navigate' };
+  const turnIdx = Math.min(getActiveTurnIndex(), Math.max(0, turns.length - 1));
+  const currentTurn = turns[turnIdx] || { icon: '🧭', instruction: 'Ready to navigate' };
   const remDist = getRemainingDistanceMeters();
 
   const stepCounter = getDirEl('trackerStepCounter');
@@ -1295,7 +1615,7 @@ function updateTrackerDisplay() {
   const remEl = getDirEl('remainingDistance');
   const crumb = getDirEl('completedBreadcrumb');
 
-  if (stepCounter) stepCounter.textContent = `Step ${Math.min(idx + 1, turns.length)} of ${turns.length}`;
+  if (stepCounter) stepCounter.textContent = `Step ${Math.min(turnIdx + 1, turns.length)} of ${turns.length}`;
   if (turnBadge) turnBadge.textContent = currentTurn.icon || '🧭';
   if (nextInst) nextInst.textContent = currentTurn.instruction;
   if (remEl) remEl.textContent = `${remDist} m remaining`;
@@ -1309,6 +1629,14 @@ function updateTrackerDisplay() {
   renderTurnList();
 }
 
+function speakCurrentTurnIfNew() {
+  const turnIdx = getActiveTurnIndex();
+  if (turnIdx === appState.lastSpokenStep) return;
+  appState.lastSpokenStep = turnIdx;
+  const turn = appState.turnDirections[turnIdx];
+  if (turn) speakInstruction(turn.instruction);
+}
+
 function startNavigation() {
   if (!appState.pathData || !appState.pathData.success) {
     showToast('Calculate a route first', 'warning');
@@ -1316,6 +1644,7 @@ function startNavigation() {
   }
   appState.isNavigating = true;
   appState.pathProgress = 0;
+  appState.lastSpokenStep = -1;
   positionUserMarker(appState.pathData.path[0]);
   updateUserPathHighlight();
   updateTrackerDisplay();
@@ -1326,8 +1655,7 @@ function startNavigation() {
     startNavBtn.textContent = 'Navigating...';
   }
 
-  const firstTurn = appState.turnDirections[0];
-  if (firstTurn) speakInstruction(firstTurn.instruction);
+  speakCurrentTurnIfNew();
   startAutoWalk();
 }
 
@@ -1345,9 +1673,7 @@ function navigateStep() {
   positionUserMarker(currentNode);
   updateUserPathHighlight();
   updateTrackerDisplay();
-
-  const turn = appState.turnDirections[Math.min(appState.pathProgress, appState.turnDirections.length - 1)];
-  if (turn) speakInstruction(turn.instruction);
+  speakCurrentTurnIfNew();
 
   if (appState.pathProgress >= path.length - 1) {
     arriveAtDestination();
@@ -1402,11 +1728,13 @@ function toggleAutoWalk() {
   } else {
     if (appState.pathProgress >= appState.pathData.path.length - 1) {
       appState.pathProgress = 0;
+      appState.lastSpokenStep = -1;
       positionUserMarker(appState.pathData.path[0]);
       updateUserPathHighlight();
       updateTrackerDisplay();
     }
     appState.isNavigating = true;
+    speakCurrentTurnIfNew();
     startAutoWalk();
     showToast('Auto-walk started', 'info');
   }
@@ -1423,10 +1751,17 @@ function arriveAtDestination() {
   showToast('You have arrived at your destination!', 'success');
 }
 
+function cancelNavigationTracker() {
+  clearActiveNavigationVisuals();
+  renderSvgMap();
+  showToast('Navigation cancelled and tracker closed', 'info');
+}
+
 function resetTracker() {
   stopAutoWalk();
   appState.isNavigating = false;
   appState.pathProgress = 0;
+  appState.lastSpokenStep = -1;
   if (appState.pathData && appState.pathData.path && appState.pathData.path.length) {
     positionUserMarker(appState.pathData.path[0]);
     updateUserPathHighlight();
@@ -1446,10 +1781,13 @@ function resetRoute() {
   appState.destRoom = null;
   appState.startNode = null;
   appState.destNode = null;
+  appState.focusedRoom = null;
   appState.pathData = null;
   appState.turnDirections = [];
+  appState.stepNodeToTurnIdx = [];
   appState.isNavigating = false;
   appState.pathProgress = 0;
+  appState.lastSpokenStep = -1;
 
   const startSel = getDirEl('startLocationSelect');
   const destSel = getDirEl('destinationSelect');
@@ -1457,7 +1795,6 @@ function resetRoute() {
   const liveTrackerCard = getDirEl('liveTrackerCard');
   const highlightGroup = getDirEl('path-highlight');
   const userSvg = getDirEl('user-marker-svg');
-  const totalDistance = getDirEl('totalDistance');
   const startNavBtn = getDirEl('startNavBtn');
   const resetBtn = getDirEl('resetBtn');
   const nextStepBtn = getDirEl('nextStepBtn');
@@ -1469,7 +1806,6 @@ function resetRoute() {
   if (liveTrackerCard) liveTrackerCard.style.display = 'none';
   if (highlightGroup) highlightGroup.innerHTML = '';
   if (userSvg) userSvg.style.display = 'none';
-  if (totalDistance) totalDistance.textContent = '0 m';
   if (startNavBtn) { startNavBtn.disabled = true; startNavBtn.textContent = 'Start Navigation'; }
   if (resetBtn) resetBtn.disabled = true;
   if (nextStepBtn) nextStepBtn.disabled = true;
@@ -1480,13 +1816,13 @@ function resetRoute() {
   showToast('Route cleared', 'info');
 }
 
-// ── Zoom & Pan Controls ──
+// ── Zoom & Pan Controls (1600x920 center) ──
 function applyMapTransform() {
   const vp = getDirEl('map-viewport');
   const label = getDirEl('zoomLevelLabel');
   if (vp) {
-    const cx = 700;
-    const cy = 525;
+    const cx = 800;
+    const cy = 460;
     vp.setAttribute('transform', `translate(${cx + appState.panX}, ${cy + appState.panY}) scale(${appState.zoom}) translate(${-cx}, ${-cy})`);
   }
   if (label) {
@@ -1530,8 +1866,8 @@ function setupMapZoomAndPan() {
   window.addEventListener('mousemove', (e) => {
     if (!dragging) return;
     const rect = svg.getBoundingClientRect();
-    const scaleX = 1400 / (rect.width || 1400);
-    const scaleY = 1050 / (rect.height || 1050);
+    const scaleX = 1600 / (rect.width || 1600);
+    const scaleY = 920 / (rect.height || 920);
     appState.panX += (e.clientX - lastX) * scaleX;
     appState.panY += (e.clientY - lastY) * scaleY;
     lastX = e.clientX;
@@ -1551,10 +1887,13 @@ function switchFloor(floor) {
   appState.destRoom = null;
   appState.startNode = null;
   appState.destNode = null;
+  appState.focusedRoom = null;
   appState.pathData = null;
   appState.turnDirections = [];
+  appState.stepNodeToTurnIdx = [];
   appState.isNavigating = false;
   appState.pathProgress = 0;
+  appState.lastSpokenStep = -1;
 
   const startSel = getDirEl('startLocationSelect');
   const destSel = getDirEl('destinationSelect');
@@ -1562,7 +1901,6 @@ function switchFloor(floor) {
   const liveTrackerCard = getDirEl('liveTrackerCard');
   const highlightGroup = getDirEl('path-highlight');
   const userSvg = getDirEl('user-marker-svg');
-  const totalDistance = getDirEl('totalDistance');
   const startNavBtn = getDirEl('startNavBtn');
   const resetBtn = getDirEl('resetBtn');
   const nextStepBtn = getDirEl('nextStepBtn');
@@ -1574,7 +1912,6 @@ function switchFloor(floor) {
   if (liveTrackerCard) liveTrackerCard.style.display = 'none';
   if (highlightGroup) highlightGroup.innerHTML = '';
   if (userSvg) userSvg.style.display = 'none';
-  if (totalDistance) totalDistance.textContent = '0 m';
   if (startNavBtn) { startNavBtn.disabled = true; startNavBtn.textContent = 'Start Navigation'; }
   if (resetBtn) resetBtn.disabled = true;
   if (nextStepBtn) nextStepBtn.disabled = true;
@@ -1585,6 +1922,7 @@ function switchFloor(floor) {
   });
 
   adjustMapZoom(0, true);
+  hideDirSuggestions();
   populateDirectionsDropdowns();
   renderSvgMap();
   showToast(`Switched to ${getCurrentFloorLabel()}`, 'info');
@@ -1625,17 +1963,61 @@ function initDirectionsModule() {
   if (searchInput) {
     searchInput.addEventListener('input', () => {
       appState.searchFilter = searchInput.value || '';
+      appState.activeSuggestionIdx = -1;
       if (clearSearchBtn) clearSearchBtn.style.display = appState.searchFilter ? 'inline-block' : 'none';
-      populateDirectionsDropdowns();
+      renderDirSuggestions(appState.searchFilter);
       renderSvgMap();
     });
+
+    searchInput.addEventListener('focus', () => {
+      if (searchInput.value.trim()) {
+        renderDirSuggestions(searchInput.value);
+      }
+    });
+
+    searchInput.addEventListener('keydown', (e) => {
+      const box = getDirEl('dirSearchSuggestions');
+      if (!box || box.style.display === 'none') return;
+      const items = box.querySelectorAll('.dir-suggestion-item');
+      if (e.key === 'Escape') {
+        hideDirSuggestions();
+        return;
+      }
+      if (!items.length) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        appState.activeSuggestionIdx = (appState.activeSuggestionIdx + 1) % items.length;
+        renderDirSuggestions(searchInput.value);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        appState.activeSuggestionIdx = (appState.activeSuggestionIdx - 1 + items.length) % items.length;
+        renderDirSuggestions(searchInput.value);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const targetIdx = appState.activeSuggestionIdx >= 0 ? appState.activeSuggestionIdx : 0;
+        const chosen = items[targetIdx];
+        const id = chosen ? chosen.getAttribute('data-id') : null;
+        if (id) {
+          if (getActiveRooms()[id]) focusRoomOnMap(id);
+          handleMapSelection(id);
+          hideDirSuggestions();
+        }
+      }
+    });
   }
+
+  document.addEventListener('click', (e) => {
+    const searchBox = e.target.closest ? e.target.closest('.dir-search-box') : null;
+    if (!searchBox) hideDirSuggestions();
+  });
+
   if (clearSearchBtn) {
     clearSearchBtn.addEventListener('click', () => {
       if (searchInput) searchInput.value = '';
       appState.searchFilter = '';
+      appState.focusedRoom = null;
       clearSearchBtn.style.display = 'none';
-      populateDirectionsDropdowns();
+      hideDirSuggestions();
       renderSvgMap();
     });
   }
@@ -1919,6 +2301,11 @@ function closeMobileSidebar() {
 }
 
 function switchView(viewName) {
+  if (viewName !== 'contact' && currentView !== 'contact') {
+    lastNonContactView = currentView;
+  } else if (viewName === 'contact' && currentView !== 'contact') {
+    lastNonContactView = currentView;
+  }
   currentView = viewName;
 
   document.querySelectorAll('.view-section').forEach(section => {
@@ -1946,7 +2333,8 @@ function switchView(viewName) {
       chat: 'Student Chat & VTU Feed',
       directions: 'Campus Location Guide',
       calc: 'VTU Regulation Tools',
-      admin: adminAuthenticated ? 'Documents (Admin Mode)' : 'Documents Library (Public)'
+      admin: adminAuthenticated ? 'Documents (Admin Mode)' : 'Documents Library (Public)',
+      contact: 'Official Contact Directory'
     };
     statusText.textContent = statusMap[viewName] || 'Verified Knowledge Base';
   }
@@ -1962,6 +2350,15 @@ function switchView(viewName) {
   }
 
   closeMobileSidebar();
+}
+
+function toggleContactView() {
+  if (currentView === 'contact') {
+    switchView(lastNonContactView || 'home');
+  } else {
+    lastNonContactView = currentView || 'home';
+    switchView('contact');
+  }
 }
 
 // ── Scroll-Based Section Navigation (Lightweight & Instant) ──
@@ -2073,7 +2470,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initTheme();
   initAutocomplete();
   initSessionHistory();
-  filterChips('locations');
+  renderQuickChipsList('locations');
   renderLocations();
   initCampusMap();
   setupDropZone();
@@ -2408,12 +2805,135 @@ function clearHomeSearch() {
   hideAutocomplete();
 }
 
-function filterChips(category) {
-  activeCategory = category;
-  document.querySelectorAll('.topic-pill').forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-topic') === category);
-  });
+const TOPIC_INFO_PANELS = {
+  locations: {
+    heading: 'Location & Indoor Directions — GEC Hassan (4GH)',
+    cards: [
+      {
+        badge: 'Ground & 1st Floor',
+        title: 'Admin, Exam & Placement Offices',
+        points: [
+          'Principal Chamber (101), Accounts/Student Section (103), Exam Section (105), SWO (108) on Ground Floor.',
+          'Training & Placement Cell (201) and Digital Library (220) on First Floor.'
+        ],
+        actionLabel: 'Open Campus Map',
+        action: () => switchView('directions')
+      },
+      {
+        badge: 'Second Floor',
+        title: 'CSE, AIML & Physics Wings',
+        points: [
+          'CSE HOD (316), CSE Office (314), CSE Library (311), CSE & AIML Staff (310, 312, 313, 317).',
+          'AIML HOD (344), NSS Co-ordinator (345), Physics HOD (342), Staff (340), Labs (348, 350).'
+        ],
+        actionLabel: 'Navigate 2nd Floor',
+        action: () => { switchView('directions'); switchFloor('2'); }
+      }
+    ]
+  },
+  'first-year': {
+    heading: '1st Year B.E. & Induction Highlights',
+    cards: [
+      {
+        badge: 'Induction (SIP)',
+        title: 'Mandatory Student Induction',
+        points: [
+          '2–3 week AICTE/VTU orientation covering campus labs, mentorship, UHV, sports, and local visits.',
+          'Groups split into Physics Cycle and Chemistry Cycle and swap in 2nd semester.'
+        ],
+        actionLabel: 'Ask Induction Guide',
+        action: () => sendQueryToChat('What happens during the mandatory 1st year Student Induction Program?')
+      },
+      {
+        badge: 'Exam Rules',
+        title: 'Calculators & Branch Change',
+        points: [
+          'Only non-programmable scientific calculators (e.g. Casio fx-991ES Plus, fx-82MS) are allowed.',
+          'Branch change after 1st year follows VTU merit and seat vacancy norms.'
+        ],
+        actionLabel: 'Ask 1st Year Rules',
+        action: () => sendQueryToChat('How does branch change work after 1st year at GEC Hassan?')
+      }
+    ]
+  },
+  academics: {
+    heading: 'Attendance & VTU Passing Rules',
+    cards: [
+      {
+        badge: 'Attendance',
+        title: '85% Mandatory / 75% Condonation',
+        points: [
+          'Students must maintain 85% attendance per subject; 75%–84% requires valid medical/condonation approval.',
+          'Below 75% leads to NSAR detention from SEE examinations.'
+        ],
+        actionLabel: 'Open VTU Calculator',
+        action: () => switchView('calc')
+      },
+      {
+        badge: 'CIE & SEE',
+        title: 'VTU Evaluation & Progression',
+        points: [
+          'Minimum 20/50 in CIE, 18/50 in SEE, and 40/100 aggregate required to pass each theory course.',
+          'Use the VTU Calculator to compute required SEE marks or CGPA percentage.'
+        ],
+        actionLabel: 'Check Passing Marks',
+        action: () => switchView('calc')
+      }
+    ]
+  },
+  scholarships: {
+    heading: 'SSP Scholarships, SNQ Quota & College Fees',
+    cards: [
+      {
+        badge: 'SSP Karnataka',
+        title: 'Post-Matric Scholarship Portal',
+        points: [
+          'Available for SC, ST, Minorities, and OBC (Cat-1, 2A, 2B, 3A, 3B) Karnataka domicile students.',
+          'Keep Aadhaar, Caste/Income certificate, Fee Receipt, and NPCI-seeded bank passbook ready.'
+        ],
+        actionLabel: 'Ask SSP Documents',
+        action: () => sendQueryToChat('What documents are required for SSP Karnataka scholarship?')
+      },
+      {
+        badge: 'Fees & SNQ',
+        title: 'Subsidized Govt. & SNQ Fees',
+        points: [
+          'General/OBC KCET tuition & college fee is govt.-subsidized (~₹38,000–₹43,000/yr).',
+          'SNQ quota students receive full tuition fee waiver (paying nominal ~₹4,000–₹6,000/yr).'
+        ],
+        actionLabel: 'Ask Fee & NSP Info',
+        action: () => sendQueryToChat('What are the benefits under SNQ quota and NSP scholarships?')
+      }
+    ]
+  },
+  transport: {
+    heading: 'Bus Pass, College Buses & Hostels',
+    cards: [
+      {
+        badge: 'KSRTC Bus Pass',
+        title: 'Seva Sindhu Concessional Pass',
+        points: [
+          'Apply online on Seva Sindhu with USN, GEC Hassan selection, and current fee receipt.',
+          'Student Section (Room 103) verifies within 2–3 working days for KSRTC smart card collection.'
+        ],
+        actionLabel: 'Ask Bus Timings',
+        action: () => sendQueryToChat('What are the college bus timings and routes in Hassan?')
+      },
+      {
+        badge: 'Hostels',
+        title: 'Boys & Girls Hostel Facilities',
+        points: [
+          'Separate Boys Hostel (NW sector) and secure Girls Hostel (eastern campus) with mess facility.',
+          'Annual hostel rent/maintenance ~₹18,000–₹22,000 plus monthly dividing mess bill.'
+        ],
+        actionLabel: 'Ask Hostel Details',
+        action: () => sendQueryToChat('What are the hostel room rent, mess fees, and facilities?')
+      }
+    ]
+  }
+};
 
+function renderQuickChipsList(category) {
   const container = document.getElementById('homeQuickChips');
   if (!container) return;
   const list = CATEGORY_CHIPS[category] || CATEGORY_CHIPS.locations;
@@ -2428,6 +2948,63 @@ function filterChips(category) {
     };
     container.appendChild(chip);
   });
+}
+
+function renderTopicInfoPanel(category) {
+  const panel = document.getElementById('homeTopicInfoPanel');
+  const defaultCards = document.getElementById('homeDefaultFeatureCards');
+  if (!panel || !defaultCards) return;
+
+  if (!category || !TOPIC_INFO_PANELS[category]) {
+    panel.style.display = 'none';
+    panel.innerHTML = '';
+    defaultCards.style.display = '';
+    return;
+  }
+
+  const data = TOPIC_INFO_PANELS[category];
+  defaultCards.style.display = 'none';
+  panel.style.display = 'block';
+  panel.innerHTML = `
+    <div class="home-topic-panel-header">
+      <h3 class="home-topic-panel-title">${escapeHtml(data.heading)}</h3>
+      <button type="button" class="home-topic-deselect-btn" onclick="filterChips('${escapeAttribute(category)}')">✕ Deselect</button>
+    </div>
+    <div class="home-topic-grid"></div>
+  `;
+  const grid = panel.querySelector('.home-topic-grid');
+  data.cards.forEach(cardData => {
+    const card = document.createElement('div');
+    card.className = 'home-topic-card';
+    const pointsHtml = cardData.points.map(pt => `<li>${escapeHtml(pt)}</li>`).join('');
+    card.innerHTML = `
+      <span class="home-topic-badge">${escapeHtml(cardData.badge)}</span>
+      <h4>${escapeHtml(cardData.title)}</h4>
+      <ul class="home-topic-points">${pointsHtml}</ul>
+      <button type="button" class="home-topic-action">${escapeHtml(cardData.actionLabel)}</button>
+    `;
+    card.querySelector('.home-topic-action').onclick = cardData.action;
+    grid.appendChild(card);
+  });
+}
+
+function filterChips(category) {
+  // Toggle deselect if clicking the currently active pill
+  if (activeCategory === category) {
+    activeCategory = null;
+    document.querySelectorAll('.topic-pill').forEach(btn => btn.classList.remove('active'));
+    renderQuickChipsList('locations');
+    renderTopicInfoPanel(null);
+    return;
+  }
+
+  activeCategory = category;
+  document.querySelectorAll('.topic-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-topic') === category);
+  });
+
+  renderQuickChipsList(category);
+  renderTopicInfoPanel(category);
 }
 
 // ── Student Chat & VTU Circulars Integration ──
@@ -3639,6 +4216,8 @@ window.nextStep = nextStep;
 window.toggleAutoWalk = toggleAutoWalk;
 window.resetRoute = resetRoute;
 window.resetTracker = resetTracker;
+window.cancelNavigationTracker = cancelNavigationTracker;
+window.toggleContactView = toggleContactView;
 window.toggleVoiceMute = toggleVoiceMute;
 window.speakInstruction = speakInstruction;
 window.switchFloor = switchFloor;
