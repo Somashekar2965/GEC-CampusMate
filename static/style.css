@@ -2547,6 +2547,57 @@ body {
   font-size: 0.75rem;
 }
 
+.score-card-table-container {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.score-card-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.score-card-table th[scope="row"] {
+  width: 132px;
+  min-width: 120px;
+  white-space: nowrap;
+  text-align: left;
+  border-right: 1px solid var(--border-color);
+  vertical-align: middle;
+}
+
+.score-card-table td {
+  text-align: center;
+  padding: 11px 8px;
+  border-left: 1px solid var(--border-color);
+  vertical-align: middle;
+  color: var(--text-main);
+}
+
+.score-card-table tr:last-child th,
+.score-card-table tr:last-child td {
+  border-bottom: none;
+}
+
+.score-card-table .score-grade-sub {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+.score-card-table .score-point-cell {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-card-table .score-range-cell {
+  white-space: nowrap;
+  font-size: 0.85rem;
+}
+
 /* ── Documents & Admin View ── */
 .admin-header-row {
   display: flex;
